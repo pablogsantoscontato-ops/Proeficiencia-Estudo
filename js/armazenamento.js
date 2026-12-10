@@ -19,7 +19,8 @@ export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
 export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false };
-export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, autoRegistrar: true };
+export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
+export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
 export const CORES_MATERIA = ['#E5484D', '#F2B544', '#4CC38A', '#5B9CF0', '#B37FEB', '#F08C6A', '#3DC2C2', '#E87BB5', '#9AA65A', '#C9A27E'];
 export const MATERIAS_PADRAO = [
   { nome: 'Inglês', cor: '#E5484D', metaMin: 30 },
@@ -226,7 +227,7 @@ export function salvarPrefs(parcial) {
 export function configFoco() {
   const c = { ...FOCO_PADRAO, ...ler(CH.foco, {}) };
   const lim = (v, a, b, p) => (Number.isFinite(+v) && +v >= a && +v <= b ? Math.round(+v) : p);
-  return { foco: lim(c.foco, 1, 180, 25), curta: lim(c.curta, 1, 60, 5), longa: lim(c.longa, 1, 90, 15), ciclos: lim(c.ciclos, 2, 12, 4), som: c.som !== false, autoRegistrar: c.autoRegistrar !== false };
+  return { foco: lim(c.foco, 1, 180, 25), curta: lim(c.curta, 1, 60, 5), longa: lim(c.longa, 1, 90, 15), ciclos: lim(c.ciclos, 2, 12, 4), som: c.som !== false, somTipo: TIPOS_SOM.includes(c.somTipo) ? c.somTipo : 'sino', autoRegistrar: c.autoRegistrar !== false };
 }
 export function salvarConfigFoco(c) { gravar(CH.foco, { ...configFoco(), ...c }); notificar('foco'); }
 

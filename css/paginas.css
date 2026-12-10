@@ -553,3 +553,17 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .grade-config #sec-backup { grid-column: 1 / -1; }
 #sec-backup .btn { white-space: normal; text-align: center; height: auto; min-height: 44px; }
 .grade-config { grid-auto-flow: row dense; }
+
+/* Timer: escolha do som do fim */
+.sons-timer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 4px 0 12px; border-bottom: 1px solid var(--borda); transition: opacity var(--t); }
+.sons-timer.desligado { opacity: .55; }
+.som-op { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 10px; text-align: left; border-radius: var(--r); border: 1px solid var(--borda); background: var(--card); color: var(--texto); transition: border-color var(--t-rapido), background var(--t-rapido); }
+.som-op:hover { border-color: var(--borda-2); }
+.som-op b { display: block; font-size: .86rem; }
+.som-op small { display: block; font-size: .72rem; color: var(--texto-3); line-height: 1.3; }
+.som-op[aria-checked="true"] { border-color: var(--roxo); background: var(--marca-10); box-shadow: inset 0 0 0 1px var(--roxo); }
+.som-play { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); color: var(--roxo-2); }
+.som-op[aria-checked="true"] .som-play { background: var(--roxo); color: var(--sobre-marca); }
+.som-play .ico { width: 13px; height: 13px; margin-left: 2px; }
+.som-op.tocando .som-play { animation: pulsar .5s var(--ease) 2; }
+@media (max-width: 560px) { .sons-timer { grid-template-columns: minmax(0, 1fr); } }

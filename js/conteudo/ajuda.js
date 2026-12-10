@@ -113,6 +113,7 @@ export const AJUDA = [
       ['Pausa longa a cada', 'Quantos blocos de foco antes da pausa longa (padrão 4).'],
       ['Registrar automaticamente', 'Liga/desliga o registro da sessão no fim do foco.'],
       ['Som ao terminar', 'Um aviso curto. No celular, o som só funciona depois de tocar em COMEÇAR uma vez.'],
+      ['Tipo de som', 'Escolha entre Sino (badalada suave), Digital (bipes curtos) e Marimba (melodia que sobe). Ao tocar numa opção você ouve uma prévia.'],
       ['Aviso do navegador', 'Notificação quando a aba está em segundo plano (o navegador pede permissão).'],
     ],
     link: ['#foco', 'Abrir o timer'] },

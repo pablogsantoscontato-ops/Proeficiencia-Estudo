@@ -45,11 +45,12 @@
   --texto-2: #5F5250;
   --texto-3: #8F807C;
   --pontos: rgba(120, 70, 60, .13);
-  --lateral-1: #7E1A22;
-  --lateral-2: #5E1218;
-  --lateral-texto: #FFF4F1;
-  --lateral-texto-2: #F0C3C0;
-  --lateral-borda: rgba(255, 255, 255, .14);
+  /* vermelho suave e limpo (menos saturado que o carmim) */
+  --lateral-1: #A9555A;
+  --lateral-2: #96494E;
+  --lateral-texto: #FFF7F5;
+  --lateral-texto-2: #F7DEDC;
+  --lateral-borda: rgba(255, 255, 255, .18);
 }
 
 /* ---------- Fundo de caderno pontilhado ---------- */
@@ -124,7 +125,7 @@ h1, .cab-pagina h1 {
 .sidebar .marca { color: var(--lateral-texto); border-bottom-color: var(--lateral-borda); }
 .marca-nome { font-family: var(--fonte-serifa); font-size: 1.18rem; font-weight: 600; letter-spacing: 0; }
 .marca-nome b { font-style: italic; font-weight: 600; color: inherit; opacity: .8; }
-.sidebar .versao { display: none; } /* a versão aparece na página Sobre */
+
 .sidebar .nav-grupo-titulo { color: var(--lateral-texto-2); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
 .sidebar .nav-item { color: var(--lateral-texto-2); border-radius: var(--r-pill); padding: 8px 12px; }
 .sidebar .nav-item:hover { background: rgba(255, 255, 255, .06); color: var(--lateral-texto); }
@@ -132,8 +133,9 @@ h1, .cab-pagina h1 {
   background: var(--roxo); color: #fff;
   box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--roxo) 90%, transparent);
 }
-:root[data-tema="claro"] .sidebar .nav-item.ativo { background: #FFFDF8; color: #7E1A22; box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .5); }
-:root[data-tema="claro"] .sidebar .nav-item.ativo .ico { color: #B02A32; }
+:root[data-tema="claro"] .sidebar .nav-item.ativo { background: #FFFDF8; color: #8A3B40; box-shadow: 0 6px 16px -12px rgba(60, 20, 20, .45); }
+:root[data-tema="claro"] .sidebar .nav-item.ativo .ico { color: #A9474C; }
+:root[data-tema="claro"] .sidebar .nav-item:hover { background: rgba(255, 255, 255, .12); }
 .sidebar .nav-item.ativo::before { display: none; }
 .sidebar .nav-item.ativo .ico { color: #fff; }
 .sidebar .sidebar-rodape { border-top-color: var(--lateral-borda); }

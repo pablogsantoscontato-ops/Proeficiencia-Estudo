@@ -33,7 +33,7 @@ export function montar(el, params) {
         <div class="chips-escolha" id="chips-tempo">${TEMPOS_RAPIDOS.map((t) => `<button type="button" data-min="${t}">${D.fmtDur(t)}</button>`).join('')}</div>
         <div class="linha-campos">
           <div class="campo"><label for="f-h">Horas</label><input type="number" id="f-h" inputmode="numeric" min="0" max="16" step="1" placeholder="0"></div>
-          <div class="campo"><label for="f-m">Minutos</label><input type="number" id="f-m" inputmode="numeric" min="0" max="59" step="1" placeholder="30"></div>
+          <div class="campo"><label for="f-m">Minutos</label><input type="number" id="f-m" inputmode="numeric" min="0" max="59" step="1" placeholder="0"></div>
           <div class="campo"><label for="f-ini">Começou às <span class="muted">(opcional)</span></label><input type="time" id="f-ini"><span class="dica">Ajuda a descobrir seu melhor horário para estudar.</span></div>
         </div></fieldset>
       <fieldset class="bloco"><legend>Como foi sua concentração? <span class="muted">(opcional)</span></legend><p class="bloco-expl">Toque na opção que mais combina com essa sessão.</p>
@@ -41,7 +41,7 @@ export function montar(el, params) {
           ${C.FOCOS.map((s) => `<label class="sens"><input type="radio" name="foco" value="${s.v}"><span><i class="sens-n">${s.v}</i>${s.rotulo}</span></label>`).join('')}
         </div></fieldset>
       <div class="campo"><label for="f-obs">O que você estudou? <span class="muted">(opcional)</span></label>
-        <textarea id="f-obs" maxlength="${LIMITE_OBS}" rows="4" placeholder="Ex.: revisei o present perfect, fiz 20 exercícios e assisti uma aula sobre listening."></textarea>
+        <textarea id="f-obs" maxlength="${LIMITE_OBS}" rows="4" placeholder="Ex.: Aprendi sobre função do 2º grau (fórmula de Bhaskara) e fiz 15 exercícios."></textarea>
         <span class="contador" id="contador" aria-live="polite">0 / ${LIMITE_OBS}</span></div>
       <div class="previa" id="previa" aria-live="polite"></div>
       <div class="erros" id="erros" role="alert"></div>
@@ -79,10 +79,13 @@ export function montar(el, params) {
     c.classList.toggle('quase', n > LIMITE_OBS * 0.9);
   }
 
-  const preencherNovo = (data) => {
+  // vazio = true: "Limpar" apaga tudo de verdade (sem matéria e sem tempo pré-escolhidos)
+  const preencherNovo = (data, vazio = false) => {
     estado.editando = null;
     f('f-data').value = data && D.dataValida(data) && data <= hoje ? data : hoje;
-    f('f-mat').value = mats[0]?.nome || ''; porMinutos(30); f('f-ini').value = ''; f('f-obs').value = '';
+    if (vazio) { f('f-mat').value = ''; f('f-h').value = ''; f('f-m').value = ''; }
+    else { f('f-mat').value = mats[0]?.nome || ''; porMinutos(30); }
+    f('f-ini').value = ''; f('f-obs').value = '';
     $$('input[name="foco"]', el).forEach((r) => (r.checked = false));
     f('form-tit').innerHTML = `${icone('registrar')} Nova sessão`;
     f('cancelar-ed').hidden = true; f('erros').innerHTML = '';
@@ -126,7 +129,12 @@ export function montar(el, params) {
   f('chips-tempo').addEventListener('click', (e) => { const b = e.target.closest('[data-min]'); if (!b) return; porMinutos(+b.dataset.min); marcarChips(); previa(); });
   ['f-data', 'f-mat', 'f-h', 'f-m'].forEach((id) => f(id).addEventListener('input', () => { marcarChips(); previa(); }));
   f('f-obs').addEventListener('input', contador);
-  f('limpar-form').addEventListener('click', () => preencherNovo());
+  f('limpar-form').addEventListener('click', () => {
+    preencherNovo(null, true);
+    history.replaceState(null, '', '#registrar');
+    aviso('Formulário limpo.', 'info', 1800);
+    f('f-mat').focus();
+  });
   f('cancelar-ed').addEventListener('click', () => { preencherNovo(); history.replaceState(null, '', '#registrar'); });
 
   f('form-reg').addEventListener('submit', (e) => {

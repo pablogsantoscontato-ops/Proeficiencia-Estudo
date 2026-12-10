@@ -133,25 +133,59 @@ function ligar() { if (!intervalo) intervalo = setInterval(tick, 250); }
 function parar() { if (intervalo) { clearInterval(intervalo); intervalo = null; } }
 
 /* ---------- Som e notificação ---------- */
+/** Os 3 sons do fim do timer — todos gerados no próprio navegador (sem arquivos). */
+export const SONS = {
+  sino: { nome: 'Sino', desc: 'Badalada suave, duas vezes' },
+  digital: { nome: 'Digital', desc: 'Bipes curtos, como um relógio' },
+  marimba: { nome: 'Marimba', desc: 'Melodia curta que sobe' },
+};
 let audio = null;
-export function bip(vezes = 3) {
-  if (!configFoco().som) return;
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
-    const t0 = audio.currentTime;
-    for (let i = 0; i < vezes; i++) {
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = 'sine'; o.frequency.value = i % 2 ? 660 : 880;
-      g.gain.setValueAtTime(0.0001, t0 + i * 0.28);
-      g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.28 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.28 + 0.24);
-      o.connect(g).connect(audio.destination); o.start(t0 + i * 0.28); o.stop(t0 + i * 0.28 + 0.26);
+function contexto() {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+/** Uma nota com ataque rápido e decaimento exponencial. */
+function nota(ctx, { freq, inicio, dur, vol = 0.22, onda = 'sine' }) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = onda; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, inicio);
+  g.gain.exponentialRampToValueAtTime(vol, inicio + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, inicio + dur);
+  o.connect(g).connect(ctx.destination); o.start(inicio); o.stop(inicio + dur + 0.05);
+}
+const PADROES = {
+  sino(ctx, t) {
+    for (const d of [0, 0.55]) {
+      nota(ctx, { freq: 880, inicio: t + d, dur: 1.6, vol: 0.2 });
+      nota(ctx, { freq: 880 * 2.76, inicio: t + d, dur: 0.7, vol: 0.05 }); // parcial de sino
+      nota(ctx, { freq: 440, inicio: t + d, dur: 1.2, vol: 0.06 });
     }
-  } catch { /* sem áudio */ }
+  },
+  digital(ctx, t) {
+    [0, 0.16, 0.6, 0.76].forEach((d) => nota(ctx, { freq: 1175, inicio: t + d, dur: 0.11, vol: 0.13, onda: 'triangle' }));
+  },
+  marimba(ctx, t) {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => {
+      nota(ctx, { freq: f, inicio: t + k * 0.14, dur: 0.55, vol: 0.2, onda: 'triangle' });
+      nota(ctx, { freq: f * 4, inicio: t + k * 0.14, dur: 0.08, vol: 0.025 }); // batida da baqueta
+    });
+  },
+};
+/** Toca um dos sons. `forcar` toca mesmo com o som desligado (prévia). */
+export function tocarSom(tipo, { forcar = false } = {}) {
+  const c = configFoco();
+  if (!c.som && !forcar) return;
+  try { const ctx = contexto(); (PADROES[tipo] || PADROES[c.somTipo] || PADROES.sino)(ctx, ctx.currentTime + 0.02); } catch { /* sem áudio */ }
+}
+/** bip(0) só destrava o áudio (celular exige um toque); bip(n>0) toca o som escolhido. */
+export function bip(vezes = 1) {
+  if (!configFoco().som) return;
+  try { contexto(); } catch { return; }
+  if (vezes) tocarSom(configFoco().somTipo);
 }
 function avisarFim(modo) {
-  bip(modo === 'foco' ? 3 : 2);
+  bip(1);
   try {
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       new Notification('Proficiency Study', { body: modo === 'foco' ? 'Bloco de foco concluído! Hora de uma pausa.' : 'Pausa encerrada. Bora voltar ao foco?', icon: 'assets/favicon.svg' });

@@ -26,7 +26,6 @@ export function montar(el) {
   <section class="sobre-heroi card entra">
     <div class="sobre-logo">${logo(88)}</div>
     <div>
-      <span class="pilula roxo">v1.0</span>
       <h1>Proficiency Study</h1>
       <p class="sub">Uma plataforma para registrar e acompanhar seus estudos: tempo por matéria, metas diárias, sequências, consistência, gráficos de até 30 anos, timer de foco e a Lumi, uma corujinha assistente — tudo salvo no seu navegador, sem cadastro.</p>
     </div>

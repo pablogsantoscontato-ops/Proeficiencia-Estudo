@@ -60,6 +60,10 @@ export function montar(el, params) {
       </form>
       <div class="alternar"><div><b>Registrar automaticamente</b><small>Salva o bloco de foco como sessão de estudo</small></div><label class="interruptor"><input type="checkbox" id="c-auto" ${c.autoRegistrar ? 'checked' : ''} aria-label="Registrar automaticamente"><span></span></label></div>
       <div class="alternar"><div><b>Som ao terminar</b><small>Um aviso curto no fim de cada bloco</small></div><label class="interruptor"><input type="checkbox" id="c-som" ${c.som ? 'checked' : ''} aria-label="Som ao terminar"><span></span></label></div>
+      <div class="sons-timer${c.som ? '' : ' desligado'}" id="sons" role="radiogroup" aria-label="Escolha o som do fim do timer">
+        ${Object.entries(T.SONS).map(([id, s]) => `<button type="button" role="radio" class="som-op" data-som="${id}" aria-checked="${id === c.somTipo}">
+          <span class="som-play">${icone('play')}</span><span><b>${s.nome}</b><small>${s.desc}</small></span></button>`).join('')}
+      </div>
       <div class="alternar" id="linha-notif" ${'Notification' in window ? '' : 'hidden'}><div><b>Aviso do navegador</b><small>Notifica quando a aba estiver em segundo plano</small></div><button type="button" class="btn btn-sec btn-peq" id="c-notif">Permitir</button></div>
     </article>
   </section>`;
@@ -121,7 +125,15 @@ export function montar(el, params) {
   };
   $$('#f-cfg input, #f-cfg select', el).forEach((i) => i.addEventListener('change', () => { salvarCfg(); aviso('Ajustes do timer salvos.'); }));
   f('c-auto').addEventListener('change', () => { salvarCfg(); aviso(f('c-auto').checked ? 'Blocos de foco serão registrados automaticamente.' : 'Registro automático desligado.'); });
-  f('c-som').addEventListener('change', () => { salvarCfg(); if (f('c-som').checked) T.bip(1); });
+  f('c-som').addEventListener('change', () => { salvarCfg(); f('sons').classList.toggle('desligado', !f('c-som').checked); if (f('c-som').checked) T.bip(1); });
+  f('sons').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-som]'); if (!b) return;
+    salvarConfigFoco({ somTipo: b.dataset.som });
+    $$('[data-som]', el).forEach((x) => x.setAttribute('aria-checked', x === b));
+    T.tocarSom(b.dataset.som, { forcar: true }); // prévia
+    b.classList.remove('tocando'); void b.offsetWidth; b.classList.add('tocando');
+    aviso(`Som "${T.SONS[b.dataset.som].nome}" escolhido${f('c-som').checked ? '' : ' (ligue "Som ao terminar" para ouvir no fim)'}.`, 'ok', 2200);
+  });
   f('c-notif')?.addEventListener('click', async () => {
     try { const p = await Notification.requestPermission(); aviso(p === 'granted' ? 'Avisos permitidos.' : 'O navegador não permitiu os avisos.'); } catch { aviso('Este navegador não suporta avisos.', 'erro'); }
   });
