@@ -1,0 +1,177 @@
+/* ==========================================================
+   Identidade visual do Proficiency Study — "caderno de foco"
+   Camada carregada por último: dá ao site de estudos um visual
+   próprio (editorial, preciso e quente), sem mudar a estrutura.
+   - Títulos em serifa (livro/caderno), números em Inter pesada
+   - Fundo pontilhado de caderno
+   - Menu lateral carmim com item ativo em destaque
+   - Cantos mais retos, rótulos em caixa-alta espaçada
+   - Barra inferior flutuante no celular
+   - Animação de entrada "ganhando foco" (desfocado → nítido)
+   ========================================================== */
+
+:root {
+  --fonte-serifa: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif;
+  --r-sm: 4px;
+  --r: 6px;
+  --r-lg: 8px;
+  --barra-inf: 76px; /* barra flutuante (62px) + respiro */
+
+  /* tema escuro: tinta quente */
+  --fundo: #0C0A0A;
+  --fundo-2: #120D0E;
+  --card: #161112;
+  --card-solido: #161112;
+  --card-2: #1F1819;
+  --borda: #2A2122;
+  --borda-2: #3A2D2E;
+  --pontos: rgba(255, 220, 215, .055);
+  --lateral-1: #1C0C0E;
+  --lateral-2: #0E0809;
+  --lateral-texto: #E9D9D8;
+  --lateral-texto-2: #A88E8D;
+  --lateral-borda: rgba(255, 255, 255, .07);
+}
+:root[data-tema="claro"] {
+  /* tema claro: papel de caderno */
+  --fundo: #F8F4EC;
+  --fundo-2: #FFFDF8;
+  --card: #FFFDF8;
+  --card-solido: #FFFDF8;
+  --card-2: #F2ECE2;
+  --borda: #E6DDD0;
+  --borda-2: #D6CABA;
+  --texto: #1F1716;
+  --texto-2: #5F5250;
+  --texto-3: #8F807C;
+  --pontos: rgba(120, 70, 60, .13);
+  --lateral-1: #7E1A22;
+  --lateral-2: #5E1218;
+  --lateral-texto: #FFF4F1;
+  --lateral-texto-2: #F0C3C0;
+  --lateral-borda: rgba(255, 255, 255, .14);
+}
+
+/* ---------- Fundo de caderno pontilhado ---------- */
+body {
+  background-color: var(--fundo);
+  background-image: radial-gradient(var(--pontos) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
+}
+
+/* ---------- Tipografia editorial ---------- */
+h1, .cab-pagina h1 {
+  font-family: var(--fonte-serifa);
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.cab-pagina h1 { font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.45rem); line-height: 1.1; }
+.cab-pagina { position: relative; padding-bottom: var(--e4); border-bottom: 1px solid var(--borda); }
+.cab-pagina::after {
+  content: ""; position: absolute; left: 0; bottom: -1px; width: 56px; height: 2px; background: var(--roxo);
+}
+.card-cab h2, .folha-cab h2 {
+  font-family: var(--fonte);
+  font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2);
+}
+.card-cab h2 .ico { width: 16px; height: 16px; }
+.modal h2, .bv h2 { font-family: var(--fonte-serifa); font-weight: 600; letter-spacing: 0; }
+
+/* números grandes: Inter pesada e compacta */
+.tile-valor, .anel-heroi .anel-num, .anel-metas .anel-num, .anel-calc .anel-num, .heroi-nums b, .grande {
+  font-family: var(--fonte);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Cartões ---------- */
+.card { box-shadow: none; }
+.card::before {
+  /* fio de luz no topo, como página de caderno */
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px; border-radius: inherit;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--texto) 14%, transparent), transparent);
+  pointer-events: none;
+}
+.heroi { border-top: 2px solid var(--roxo); }
+
+.tile { gap: 8px; border-left: 2px solid var(--borda-2); transition: border-color var(--t) var(--ease), transform var(--t) var(--ease); }
+.tile:hover { border-left-color: var(--roxo); }
+.tile-cab { font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--texto-3); }
+.tile-ic { background: transparent; border: 1px solid var(--borda-2); border-radius: var(--r-sm); width: 26px; height: 26px; }
+
+/* ---------- Botões e chips ---------- */
+.btn { border-radius: var(--r); }
+.btn-primario {
+  font-weight: 700; letter-spacing: .01em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--roxo) 88%, #fff), var(--roxo));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 6px 16px -8px color-mix(in srgb, var(--roxo) 80%, transparent);
+}
+.chip { border-radius: var(--r-pill); }
+.chip.ativo, .chip[aria-pressed="true"] { background: var(--roxo); color: var(--sobre-marca); border-color: var(--roxo); }
+.segmentos { border-radius: var(--r-pill); }
+.segmentos button { border-radius: var(--r-pill); }
+.segmentos button[aria-selected="true"], .segmentos button.ativo { background: var(--roxo); color: var(--sobre-marca); box-shadow: none; }
+.btn-ajuda { border-radius: var(--r-sm); }
+
+/* ---------- Menu lateral carmim ---------- */
+.sidebar {
+  background: linear-gradient(180deg, var(--lateral-1), var(--lateral-2));
+  border-right: 0;
+  color: var(--lateral-texto);
+}
+.sidebar .marca { color: var(--lateral-texto); border-bottom-color: var(--lateral-borda); }
+.marca-nome { font-family: var(--fonte-serifa); font-size: 1.18rem; font-weight: 600; letter-spacing: 0; }
+.marca-nome b { font-style: italic; font-weight: 600; color: inherit; opacity: .8; }
+.sidebar .versao { display: none; } /* a versão aparece na página Sobre */
+.sidebar .nav-grupo-titulo { color: var(--lateral-texto-2); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+.sidebar .nav-item { color: var(--lateral-texto-2); border-radius: var(--r-pill); padding: 8px 12px; }
+.sidebar .nav-item:hover { background: rgba(255, 255, 255, .06); color: var(--lateral-texto); }
+.sidebar .nav-item.ativo {
+  background: var(--roxo); color: #fff;
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--roxo) 90%, transparent);
+}
+:root[data-tema="claro"] .sidebar .nav-item.ativo { background: #FFFDF8; color: #7E1A22; box-shadow: 0 6px 16px -10px rgba(0, 0, 0, .5); }
+:root[data-tema="claro"] .sidebar .nav-item.ativo .ico { color: #B02A32; }
+.sidebar .nav-item.ativo::before { display: none; }
+.sidebar .nav-item.ativo .ico { color: #fff; }
+.sidebar .sidebar-rodape { border-top-color: var(--lateral-borda); }
+.sidebar .rodape-user small { color: var(--lateral-texto-2); }
+.sidebar .avatar { background: rgba(255, 255, 255, .08); border-color: var(--lateral-borda); color: var(--lateral-texto); }
+
+/* ---------- Topo do PC ---------- */
+.topo-pc { background: color-mix(in srgb, var(--fundo) 80%, transparent); }
+.trilha { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+#titulo-pc { color: var(--roxo-2); font-weight: 700; }
+.btn-tema { border-radius: var(--r-pill); }
+
+/* ---------- Celular: topo e barra flutuante ---------- */
+.topo-movel { background: color-mix(in srgb, var(--fundo) 82%, transparent); }
+.topo-titulo { font-family: var(--fonte-serifa); font-size: 1.12rem; font-weight: 600; }
+.barra-inferior {
+  left: 12px; right: 12px; bottom: calc(10px + var(--seguro-inf));
+  height: 62px; padding: 4px 6px;
+  border: 1px solid var(--borda-2); border-radius: 22px;
+  background: color-mix(in srgb, var(--card-solido) 86%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .55);
+}
+.bn-item { min-height: 50px; border-radius: 16px; }
+.bn-item.ativo { background: var(--marca-10); }
+.bn-item.ativo::after { display: none; }
+.bn-acao {
+  width: 52px; height: 52px; border-radius: 50%; margin-top: -18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--roxo) 85%, #fff), var(--roxo));
+  box-shadow: 0 0 0 5px var(--fundo), 0 10px 22px -8px color-mix(in srgb, var(--roxo) 85%, transparent);
+}
+.bn-acao.ativo { box-shadow: 0 0 0 5px var(--fundo), 0 0 0 8px var(--marca-35); }
+.folha-mais { border-radius: 22px 22px 0 0; }
+.folha-item { border-radius: var(--r-lg); }
+
+/* ---------- Animação de entrada: "ganhando foco" ---------- */
+@keyframes focar {
+  from { opacity: 0; filter: blur(6px); transform: translateY(6px) scale(.99); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+.entra { animation-name: focar; animation-duration: .55s; }
