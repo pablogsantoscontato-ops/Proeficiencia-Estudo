@@ -37,6 +37,18 @@ export function ligarFormMetas(raiz, aoSalvar) {
   });
 }
 
+const SUGESTOES_MAT = ['Português', 'Espanhol', 'Física', 'Química', 'Biologia', 'História', 'Geografia', 'Programação', 'Redação', 'Filosofia'];
+
+/** Controle de minutos com botões − e + (passos de 5). */
+function passo(id, valor, rotulo, campo = '') {
+  return `<div class="mat-passo" role="group" aria-label="${rotulo}">
+    <button type="button" data-passo="-5" aria-label="Diminuir 5 minutos">${icone('menos')}</button>
+    <input type="number" ${id ? `id="${id}"` : ''} ${campo ? `data-campo="${campo}"` : ''} inputmode="numeric" min="0" max="720" step="5" value="${valor}" aria-label="${rotulo}">
+    <span>min/dia</span>
+    <button type="button" data-passo="5" aria-label="Aumentar 5 minutos">${icone('plus')}</button>
+  </div>`;
+}
+
 export function montar(el) {
   const m = metas();
   const ind = C.indicadores();
@@ -71,9 +83,16 @@ export function montar(el) {
     <p class="mini">Coloque 0 na meta se a matéria não tiver meta diária. As cores aparecem nos gráficos e no calendário.</p>
     <div id="lista-materias"></div>
     <form class="nova-mat" id="nova-mat" novalidate>
-      <div class="campo"><label for="nm-nome">Nova matéria</label><input id="nm-nome" maxlength="${LIMITE_MATERIA}" placeholder="ex.: Espanhol, Física, Programação"></div>
-      <div class="campo campo-peq"><label for="nm-meta">Meta por dia (min)</label><input type="number" id="nm-meta" inputmode="numeric" min="0" max="720" step="5" value="30"></div>
-      <button class="btn btn-sec" type="submit">${icone('plus')} Adicionar</button>
+      <p class="nova-mat-tit">Adicionar matéria</p>
+      <div class="nova-mat-linha">
+        <label class="nova-mat-campo">
+          <span class="nova-mat-ic">${icone('plus')}</span>
+          <input id="nm-nome" maxlength="${LIMITE_MATERIA}" placeholder="Nome da matéria (ex.: Espanhol)" aria-label="Nome da nova matéria" autocomplete="off">
+        </label>
+        ${passo('nm-meta', 30, 'Meta diária da nova matéria')}
+        <button class="btn btn-primario" type="submit">Adicionar</button>
+      </div>
+      <div class="sug-mat" id="sug-mat" aria-label="Sugestões de matérias"></div>
     </form>
   </section>
 
@@ -89,13 +108,19 @@ export function montar(el) {
   const usadas = new Map(); registros().forEach((r) => usadas.set(r.materia, (usadas.get(r.materia) || 0) + 1));
   function renderMaterias() {
     $('#qtd-mat', el).textContent = `${lista.length} de ${MAX_MATERIAS}`;
-    $('#lista-materias', el).innerHTML = lista.length ? `<ul class="mat-edit">${lista.map((x, i) => `<li data-i="${i}">
-        <label class="mat-cor" title="Mudar cor"><input type="color" value="${x.cor}" data-campo="cor" aria-label="Cor de ${esc(x.nome)}"><i style="background:${x.cor}"></i></label>
-        <input class="mat-nome" value="${esc(x.nome)}" maxlength="${LIMITE_MATERIA}" data-campo="nome" aria-label="Nome da matéria">
-        <label class="mat-meta"><input type="number" min="0" max="720" step="5" value="${x.metaMin}" data-campo="metaMin" aria-label="Meta diária de ${esc(x.nome)} em minutos"><span>min/dia</span></label>
-        <span class="mini mat-uso">${usadas.get(x.nome) ? usadas.get(x.nome) + (usadas.get(x.nome) === 1 ? ' sessão' : ' sessões') : 'sem sessões'}</span>
-        <button type="button" class="btn-icone perigo" data-remover="${i}" aria-label="Remover ${esc(x.nome)}" title="Remover">${icone('lixo')}</button></li>`).join('')}</ul>`
+    $('#lista-materias', el).innerHTML = lista.length ? `<ul class="mat-edit">${lista.map((x, i) => `<li data-i="${i}" style="--cor:${x.cor}">
+        <label class="mat-cor" title="Mudar cor"><input type="color" value="${x.cor}" data-campo="cor" aria-label="Cor de ${esc(x.nome)}"><i></i></label>
+        <div class="mat-info">
+          <label class="mat-nome-caixa" title="Clique para renomear">
+            <input class="mat-nome" value="${esc(x.nome)}" maxlength="${LIMITE_MATERIA}" data-campo="nome" aria-label="Nome da matéria" autocomplete="off">
+            <span class="mat-lapis" aria-hidden="true">${icone('editar')}</span>
+          </label>
+          <span class="mat-uso">${usadas.get(x.nome) ? usadas.get(x.nome) + (usadas.get(x.nome) === 1 ? ' sessão registrada' : ' sessões registradas') : 'Nenhuma sessão ainda'}${x.metaMin ? '' : ' · sem meta diária'}</span>
+        </div>
+        ${passo('', x.metaMin, `Meta diária de ${esc(x.nome)} em minutos`, 'metaMin')}
+        <button type="button" class="btn-icone perigo mat-remover" data-remover="${i}" aria-label="Remover ${esc(x.nome)}" title="Remover">${icone('lixo')}</button></li>`).join('')}</ul>`
       : '<p class="mini">Nenhuma matéria ainda. Adicione abaixo.</p>';
+    renderSugestoes();
   }
   function salvar(msg) { salvarMaterias(lista); lista = materias(); renderMaterias(); renderProg(); if (msg) aviso(msg); }
   $('#lista-materias', el).addEventListener('change', (e) => {
@@ -111,6 +136,15 @@ export function montar(el) {
     else if (campo === 'cor') { lista[i].cor = /^#[0-9a-f]{6}$/i.test(e.target.value) ? e.target.value : lista[i].cor; salvar(); }
   });
   $('#lista-materias', el).addEventListener('click', async (e) => {
+    const bp = e.target.closest('[data-passo]');
+    if (bp) {
+      const li = bp.closest('[data-i]'); const i = +li.dataset.i;
+      const novo = Math.max(0, Math.min(720, (lista[i].metaMin || 0) + +bp.dataset.passo));
+      if (novo === lista[i].metaMin) return;
+      lista[i].metaMin = novo; salvarMaterias(lista); lista = materias();
+      $('input[data-campo="metaMin"]', li).value = novo; renderProg();
+      return;
+    }
     const b = e.target.closest('[data-remover]'); if (!b) return;
     const x = lista[+b.dataset.remover];
     const ok = await confirmar({ titulo: `Remover ${x.nome}?`, texto: 'A matéria sai da lista e das metas. As sessões já registradas não são apagadas.', ok: 'Remover', perigo: true });
@@ -127,6 +161,16 @@ export function montar(el) {
     $('#nm-nome', el).value = '';
     salvar(`${n} adicionada.`);
   });
+  // botões − / + do campo de meta da nova matéria
+  $('#nova-mat', el).addEventListener('click', (e) => {
+    const bp = e.target.closest('[data-passo]'); if (bp) { const i = $('#nm-meta', el); i.value = Math.max(0, Math.min(720, (+i.value || 0) + +bp.dataset.passo)); return; }
+    const bs = e.target.closest('[data-sug]'); if (bs) { $('#nm-nome', el).value = bs.dataset.sug; $('#nova-mat', el).requestSubmit(); }
+  });
+  function renderSugestoes() {
+    const tem = new Set(lista.map((x) => x.nome.toLowerCase()));
+    const sug = SUGESTOES_MAT.filter((n) => !tem.has(n.toLowerCase())).slice(0, 6);
+    $('#sug-mat', el).innerHTML = sug.length && lista.length < MAX_MATERIAS ? `<span>Sugestões:</span>${sug.map((n) => `<button type="button" class="chip chip-peq" data-sug="${esc(n)}">${icone('plus')} ${esc(n)}</button>`).join('')}` : '';
+  }
 
   function renderProg() {
     const p = C.progressoMaterias().filter((x) => x.metaMin > 0);

@@ -491,23 +491,83 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .hist-obs { overflow-wrap: anywhere; }
 
 /* Edição de matérias */
-.mat-edit { list-style: none; margin: 0 0 var(--e4); padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.mat-edit li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--borda); }
-.mat-cor { position: relative; width: 30px; height: 30px; cursor: pointer; }
-.mat-cor input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-.mat-cor i { display: block; width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
-.mat-nome { min-width: 0; font-weight: 600; }
-.mat-meta { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--texto-3); }
-.mat-meta input { width: 76px; }
-.mat-uso { white-space: nowrap; }
-@media (max-width: 640px) {
-  .mat-edit li { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .mat-edit .mat-meta { grid-column: 2 / 3; }
-  .mat-edit .mat-uso { grid-column: 3 / 4; grid-row: 2; }
+/* ---------- Editor de matérias ---------- */
+.mat-edit { list-style: none; margin: var(--e3) 0 var(--e5); padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mat-edit li {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center;
+  padding: 12px 12px 12px 18px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--borda);
+  transition: border-color var(--t-rapido), box-shadow var(--t-rapido);
 }
-.nova-mat { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-.nova-mat .campo { flex: 1 1 200px; margin: 0; }
-.nova-mat .campo-peq { flex: 0 1 150px; }
+.mat-edit li::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--cor); }
+.mat-edit li:hover { border-color: var(--borda-2); }
+.mat-edit li:focus-within { border-color: color-mix(in srgb, var(--cor) 55%, var(--borda)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor) 16%, transparent); }
+
+.mat-cor { position: relative; width: 38px; height: 38px; cursor: pointer; flex: none; }
+.mat-cor input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.mat-cor i { display: block; width: 100%; height: 100%; border-radius: 12px; background: var(--cor); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08), 0 4px 10px -6px var(--cor); transition: transform var(--t-rapido) var(--ease); }
+.mat-cor:hover i { transform: scale(1.06) rotate(-4deg); }
+.mat-cor:focus-within i { outline: 2px solid var(--roxo-2); outline-offset: 2px; }
+
+.mat-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mat-nome-caixa { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: text; }
+.mat-nome {
+  flex: 1; min-width: 0; width: 100%; padding: 3px 6px; margin-left: -6px;
+  font: inherit; font-size: 1.02rem; font-weight: 700; color: var(--texto);
+  background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); outline: none;
+  transition: background var(--t-rapido), border-color var(--t-rapido);
+}
+.mat-nome:hover { background: var(--card-2); }
+.mat-nome:focus { background: var(--fundo-2); border-color: var(--borda-2); }
+.mat-lapis { color: var(--texto-3); opacity: 0; transition: opacity var(--t-rapido); flex: none; }
+.mat-lapis .ico { width: 14px; height: 14px; }
+.mat-nome-caixa:hover .mat-lapis, .mat-nome:focus + .mat-lapis { opacity: 1; }
+.mat-uso { font-size: .76rem; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* controle − / + */
+.mat-passo { display: inline-flex; align-items: center; height: 40px; border-radius: var(--r-pill); border: 1px solid var(--borda-2); background: var(--fundo-2); overflow: hidden; flex: none; }
+.mat-passo button { width: 36px; height: 100%; display: grid; place-items: center; border: 0; background: none; color: var(--texto-2); transition: background var(--t-rapido), color var(--t-rapido); }
+.mat-passo button:hover { background: var(--card-2); color: var(--roxo-2); }
+.mat-passo button:active { transform: scale(.9); }
+.mat-passo button .ico { width: 15px; height: 15px; }
+.mat-passo input {
+  width: 46px; height: 100%; padding: 0; border: 0; background: none; text-align: right; outline: none;
+  font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--texto); -moz-appearance: textfield; appearance: textfield;
+}
+.mat-passo input::-webkit-outer-spin-button, .mat-passo input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mat-passo span { font-size: .72rem; line-height: 1; align-self: center; margin-top: 2px; color: var(--texto-3); padding: 0 4px; white-space: nowrap; }
+.mat-passo:focus-within { border-color: var(--roxo-2); box-shadow: 0 0 0 3px var(--marca-20); }
+.mat-remover { opacity: .6; }
+.mat-edit li:hover .mat-remover, .mat-remover:focus-visible { opacity: 1; }
+
+/* nova matéria */
+.nova-mat { padding: var(--e4); border-radius: var(--r-lg); border: 1px dashed var(--borda-2); background: color-mix(in srgb, var(--card-2) 55%, transparent); }
+.nova-mat-tit { margin: 0 0 10px; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }
+.nova-mat-linha { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.nova-mat-campo {
+  flex: 1 1 220px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px;
+  border-radius: var(--r-pill); border: 1px solid var(--borda-2); background: var(--fundo-2); cursor: text;
+  transition: border-color var(--t-rapido), box-shadow var(--t-rapido);
+}
+.nova-mat-campo:focus-within { border-color: var(--roxo-2); box-shadow: 0 0 0 3px var(--marca-20); }
+.nova-mat-ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--marca-10); color: var(--roxo-2); flex: none; }
+.nova-mat-ic .ico { width: 14px; height: 14px; }
+.nova-mat-campo input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font: inherit; font-weight: 600; color: var(--texto); }
+.nova-mat-campo input::placeholder { color: var(--texto-3); font-weight: 500; }
+.nova-mat .mat-passo { height: 44px; }
+.nova-mat .btn { min-height: 44px; border-radius: var(--r-pill); padding: 0 20px; }
+.sug-mat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.sug-mat:empty { display: none; }
+.sug-mat > span { font-size: .76rem; color: var(--texto-3); margin-right: 2px; }
+.chip-peq { min-height: 30px; padding: 0 10px; font-size: .78rem; }
+.chip-peq .ico { width: 12px; height: 12px; }
+
+@media (max-width: 640px) {
+  .mat-edit li { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 10px; }
+  .mat-edit .mat-passo { grid-column: 2 / 3; justify-self: start; }
+  .mat-edit .mat-remover { grid-column: 3; grid-row: 1; opacity: 1; }
+  .nova-mat-linha .btn { flex: 1 1 100%; }
+  .nova-mat .mat-passo { flex: 1 1 auto; justify-content: space-between; }
+}
 .metas-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: 1; min-width: 200px; }
 .metas-nums > div { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 10px; background: var(--card-2); }
 .metas-nums small { font-size: .74rem; color: var(--texto-3); }

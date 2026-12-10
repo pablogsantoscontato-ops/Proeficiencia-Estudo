@@ -56,7 +56,7 @@ export function montar(el, params) {
         <div class="campo"><label for="c-foco">Foco (min)</label><input type="number" id="c-foco" min="1" max="180" value="${c.foco}"></div>
         <div class="campo"><label for="c-curta">Pausa curta (min)</label><input type="number" id="c-curta" min="1" max="60" value="${c.curta}"></div>
         <div class="campo"><label for="c-longa">Pausa longa (min)</label><input type="number" id="c-longa" min="1" max="90" value="${c.longa}"></div>
-        <div class="campo"><label for="c-ciclos">Pausa longa a cada</label><select id="c-ciclos">${[2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === c.ciclos ? 'selected' : ''}>${n} blocos</option>`).join('')}</select></div>
+        <div class="campo"><label for="c-ciclos">Pausa longa a cada</label><select id="c-ciclos">${[2, 3, 4, 5, 6, 8].map((n) => `<option value="${n}" ${n === c.ciclos ? 'selected' : ''}>${n} blocos</option>`).join('')}</select></div>
       </form>
       <div class="alternar"><div><b>Registrar automaticamente</b><small>Salva o bloco de foco como sessão de estudo</small></div><label class="interruptor"><input type="checkbox" id="c-auto" ${c.autoRegistrar ? 'checked' : ''} aria-label="Registrar automaticamente"><span></span></label></div>
       <div class="alternar"><div><b>Som ao terminar</b><small>Um aviso curto no fim de cada bloco</small></div><label class="interruptor"><input type="checkbox" id="c-som" ${c.som ? 'checked' : ''} aria-label="Som ao terminar"><span></span></label></div>
