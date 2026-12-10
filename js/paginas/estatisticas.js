@@ -34,6 +34,8 @@ function modo(ini, fim) {
   return m;
 }
 const hrs = (min) => +(min / 60).toFixed(2);
+/** Rótulo do eixo em horas: 14000 → "14 mil h". */
+const fmtEixo = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil h' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'h');
 const NOME_MODO = { dia: 'dia', semana: 'semana', mes: 'mês', ano: 'ano' };
 
 export function montar(el) {
@@ -115,7 +117,7 @@ export function montar(el) {
             title: (it) => { const b = ag.baldes[it[0].dataIndex]; return b.ini === b.fim ? D.fmtDataLonga(b.ini) : `${D.fmtData(b.ini)} a ${D.fmtData(b.fim)}`; },
             label: (ctx) => { const b = ag.baldes[ctx.dataIndex]; if (ctx.dataset.label === 'Meta') return `Meta: ${D.fmtDur(meta * b.diasPeriodo)}`; return porDia ? `Estudou: ${D.fmtDur(b.total)}` : `Total: ${D.fmtDur(b.total)} · média ${D.fmtDur(b.media)}/dia · ${b.dias} ${b.dias === 1 ? 'dia' : 'dias'} com estudo`; },
           } } },
-          scales: { y: { beginAtZero: true, ticks: { callback: (v) => v + 'h' } } },
+          scales: { y: { beginAtZero: true, ticks: { callback: fmtEixo } } },
         },
         fallback: { colunas: ['Período', 'Tempo'], linhas: ag.baldes.map((b) => [b.rotulo, D.fmtDur(b.total)]) },
       };
@@ -147,7 +149,7 @@ export function montar(el) {
         dados: { labels: ag.baldes.map((b) => b.rotulo), datasets: [
           { label: 'Acumulado', data: acum, borderColor: c.roxo2, backgroundColor: gradienteArea(c.roxo, 0.38), fill: true, tension: 0.3, pointRadius: ag.baldes.length > 30 ? 0 : 3, pointBackgroundColor: c.roxo2, borderWidth: 2.5 },
         ] },
-        opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `Acumulado: ${D.fmtDur(Math.round(ctx.raw * 60))}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: (v) => v + 'h' } } } },
+        opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `Acumulado: ${D.fmtDur(Math.round(ctx.raw * 60))}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: fmtEixo } } } },
         fallback: { colunas: ['Período', 'Acumulado'], linhas: ag.baldes.map((b, i) => [b.rotulo, D.fmtDur(Math.round(acum[i] * 60))]) },
       };
     },
@@ -164,7 +166,7 @@ export function montar(el) {
       return {
         tipo: 'bar', categorias: true, registros: lista.length, pontos: 7,
         dados: { labels: rot, datasets: [{ label: 'Média', data: med.map(hrs), backgroundColor: med.map((v) => hexAlpha(c.roxo, v === max && v ? 0.95 : 0.55)), borderRadius: 8, maxBarThickness: 44 }] },
-        opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `Média: ${D.fmtDur(med[ctx.dataIndex])} por ${rot[ctx.dataIndex].toLowerCase()}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: (v) => v + 'h' } } } },
+        opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `Média: ${D.fmtDur(med[ctx.dataIndex])} por ${rot[ctx.dataIndex].toLowerCase()}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: fmtEixo } } } },
         fallback: { colunas: ['Dia', 'Média'], linhas: rot.map((r, i) => [r, D.fmtDur(med[i])]) },
       };
     },
@@ -178,7 +180,7 @@ export function montar(el) {
       return {
         tipo: 'bar', categorias: true, registros: lista.length, pontos: 4,
         dados: { labels: faixas.map((f) => f.rot), datasets: [{ label: 'Tempo', data: tot.map(hrs), backgroundColor: pal.map((x) => hexAlpha(x, 0.85)), borderRadius: 8, maxBarThickness: 56 }] },
-        opcoes: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${D.fmtDur(tot[ctx.dataIndex])} (${faixas[ctx.dataIndex].a}h–${faixas[ctx.dataIndex].b}h59)` } } }, scales: { x: { beginAtZero: true, ticks: { callback: (v) => v + 'h' }, grid: { display: true } }, y: { grid: { display: false } } } },
+        opcoes: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${D.fmtDur(tot[ctx.dataIndex])} (${faixas[ctx.dataIndex].a}h–${faixas[ctx.dataIndex].b}h59)` } } }, scales: { x: { beginAtZero: true, ticks: { callback: fmtEixo }, grid: { display: true } }, y: { grid: { display: false } } } },
         fallback: { colunas: ['Período do dia', 'Tempo'], linhas: faixas.map((f, i) => [f.rot, D.fmtDur(tot[i])]) },
       };
     },
@@ -190,7 +192,7 @@ export function montar(el) {
       const c = cores(); const chaves = ['meta', 'parcial', 'pouco', 'sem'];
       return {
         tipo: 'bar', categorias: true, registros: total - d.sem, pontos: 4,
-        dados: { labels: ['Meta batida', 'Mais da metade', 'Menos da metade', 'Sem estudo'], datasets: [{ label: 'Dias', data: chaves.map((k) => d[k]), backgroundColor: chaves.map((k) => hexAlpha(k === 'sem' ? c.texto : corClasse(k), k === 'sem' ? 0.35 : 0.85)), borderRadius: 8, maxBarThickness: 56 }] },
+        dados: { labels: ['Meta batida', '≥ metade', '< metade', 'Sem estudo'], datasets: [{ label: 'Dias', data: chaves.map((k) => d[k]), backgroundColor: chaves.map((k) => hexAlpha(k === 'sem' ? c.texto : corClasse(k), k === 'sem' ? 0.35 : 0.85)), borderRadius: 8, maxBarThickness: 56 }] },
         opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.raw} ${ctx.raw === 1 ? 'dia' : 'dias'} (${Math.round((ctx.raw / total) * 100)}%)` } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
         fallback: { colunas: ['Faixa', 'Dias'], linhas: chaves.map((k) => [C.ROTULO_CLASSE[k], d[k]]) },
       };

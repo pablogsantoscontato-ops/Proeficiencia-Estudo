@@ -27,6 +27,12 @@ export const MATERIAS_PADRAO = [
   { nome: 'Matemática', cor: '#F2B544', metaMin: 0 },
 ];
 
+/** Primeira cor da paleta ainda não usada na lista (repete só quando todas já foram usadas). */
+export function corLivre(lista) {
+  const usadas = new Set(lista.map((m) => String(m.cor).toUpperCase()));
+  return CORES_MATERIA.find((c) => !usadas.has(c.toUpperCase())) || CORES_MATERIA[lista.length % CORES_MATERIA.length];
+}
+
 const ouvintes = new Set();
 let revisao = 0;
 let cacheRegistros = null;
@@ -59,7 +65,13 @@ export function registros() {
   if (!cacheRegistros) {
     const lista = ler(CH.registros, []);
     cacheRegistros = [];
-    if (Array.isArray(lista)) for (const r of lista) { const v = validarRegistro(r, { manterId: true }); if (v.ok) cacheRegistros.push(v.registro); }
+    const vistos = new Set();
+    if (Array.isArray(lista)) for (const r of lista) {
+      const v = validarRegistro(r, { manterId: true });
+      if (!v.ok) continue;
+      if (vistos.has(v.registro.id)) v.registro.id = novoId(); // id repetido: ganha um novo
+      vistos.add(v.registro.id); cacheRegistros.push(v.registro);
+    }
     cacheRegistros.sort(ordenar);
   }
   return cacheRegistros;
@@ -74,7 +86,9 @@ function salvarRegistros(lista) {
 export const registroPorId = (id) => registros().find((r) => r.id === id) || null;
 export const registrosDoDia = (iso) => registros().filter((r) => r.data === iso);
 
-const novoId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// Id único: horário + contador crescente + sorteio (o contador evita colisões ao criar milhares no mesmo milissegundo).
+let contadorId = 0;
+const novoId = () => 's' + Date.now().toString(36) + (contadorId++ % 1679616).toString(36).padStart(4, '0') + Math.random().toString(36).slice(2, 6);
 
 /** Valida e normaliza uma sessão. Retorna {ok, erros, registro}. */
 export function validarRegistro(r, { manterId = true } = {}) {
@@ -135,10 +149,13 @@ export function adicionarVarios(lista) {
   const atuais = registros().slice();
   const porDia = new Map();
   atuais.forEach((r) => porDia.set(r.data, (porDia.get(r.data) || 0) + r.minutos));
+  const ids = new Set(atuais.map((r) => r.id));
   let n = 0;
   for (const r of lista) {
     const v = validarRegistro(r, { manterId: false });
     if (!v.ok) continue;
+    while (ids.has(v.registro.id)) v.registro.id = novoId();
+    ids.add(v.registro.id);
     const t = (porDia.get(v.registro.data) || 0) + v.registro.minutos;
     if (t > MAX_DIA_MIN) continue;
     porDia.set(v.registro.data, t); atuais.push(v.registro); n++;
@@ -173,7 +190,7 @@ export function garantirMateria(nome, silencioso) {
   if (!n || acharMateria(n)) return;
   const l = materias();
   if (l.length >= MAX_MATERIAS) return;
-  l.push({ nome: n, cor: CORES_MATERIA[l.length % CORES_MATERIA.length], metaMin: 0 });
+  l.push({ nome: n, cor: corLivre(l), metaMin: 0 });
   gravar(CH.materias, l);
   if (!silencioso) notificar('materias');
 }

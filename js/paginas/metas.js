@@ -1,7 +1,7 @@
 /* Metas (geral e por matéria) e progresso */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { metas, salvarMetas, materias, salvarMaterias, registros, CORES_MATERIA, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria } from '../armazenamento.js';
+import { metas, salvarMetas, materias, salvarMaterias, registros, corLivre, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, $$, esc, anel, animarProgresso, contar, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { graficoSobDemanda, cores, hexAlpha } from '../graficos.js';
@@ -123,7 +123,7 @@ export function montar(el) {
     if (!n) { aviso('Escreva o nome da matéria.', 'erro'); $('#nm-nome', el).focus(); return; }
     if (lista.length >= MAX_MATERIAS) { aviso(`Limite de ${MAX_MATERIAS} matérias.`, 'erro'); return; }
     if (lista.some((x) => x.nome.toLowerCase() === n.toLowerCase())) { aviso('Essa matéria já existe.', 'erro'); return; }
-    lista.push({ nome: n, cor: CORES_MATERIA[lista.length % CORES_MATERIA.length], metaMin: Math.max(0, Math.min(720, Math.round(+$('#nm-meta', el).value || 0))) });
+    lista.push({ nome: n, cor: corLivre(lista), metaMin: Math.max(0, Math.min(720, Math.round(+$('#nm-meta', el).value || 0))) });
     $('#nm-nome', el).value = '';
     salvar(`${n} adicionada.`);
   });

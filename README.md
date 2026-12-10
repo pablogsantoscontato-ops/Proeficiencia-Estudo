@@ -1,52 +1,29 @@
-# Sono em Dia
+# Proficiency Study
 
-Site para registrar, acompanhar e entender seu sono — com dashboard, estatísticas em gráficos, calendário, metas, planejador de horários, assistente (chatbot) local, FAQ, dicas e central de ajuda.
+Site para registrar, acompanhar e entender seus estudos — com painel, estatísticas em gráficos (de uma semana até 30 anos), calendário, metas por matéria, timer de foco, a assistente **Lumi** (uma corujinha que responde com base nos seus dados), técnicas de estudo, FAQ e central de ajuda.
 
-**Acesse:** https://pablogsantoscontato-ops.github.io/Sono-em-Dia/
+**Acesse:** https://pablogsantoscontato-ops.github.io/Proeficiencia-Estudo/
 
 ## Funcionalidades
 
-- **Boas-vindas** — na primeira visita, uma apresentação em 3 passos explica o site e ajusta a meta.
-- **Dashboard** — cartão "Como foi a noite passada?" para registrar em 10 segundos, resumo da última noite, média da semana, meta, sequência e regularidade.
-- **Registrar sono** — horário de dormir/acordar (incluindo noites que viram o dia, o mês e o ano), tempo para pegar no sono, despertares e sensação ao acordar. Prévia do cálculo antes de salvar, edição e exclusão com confirmação.
-- **Estatísticas** — filtros de período (7/30/90 dias, 6 meses, tudo ou personalizado) e gráficos agregados por dia, semana ou mês.
-- **Calendário** — visão mensal colorida pela meta; respeita anos bissextos.
-- **Metas e progresso** — meta de horas, horários desejados e acompanhamento.
-- **Planejador de Sono** — "que horas dormir", "que horas acordar" e calculadora de intervalo.
-- **Assistente do Sono** — chatbot 100% local que responde com base nos seus dados e também age: registra noites ("dormi às 23h e acordei às 7h"), muda a meta, apaga o último registro, baixa seus dados, troca o tema e abre páginas — sempre com confirmação e botão Desfazer. Também disponível como mascote flutuante.
-- **Perguntas (FAQ)**, **Dicas** e **Ajuda** — com busca que ignora acentos e filtros por categoria. Nas Dicas, marque "Vou praticar" e acompanhe sua lista.
-- **Configurações** — tema claro/escuro/sistema, animações reduzidas, cópia de segurança completa (baixar/restaurar arquivo .json, inclusive arrastando o arquivo), planilha CSV para Excel/Google Planilhas e apagar dados.
-- Funciona em **celular e computador**, com **modo claro e escuro**.
+- **Boas-vindas** — na primeira visita, 2 passos simples: meta diária e matérias.
+- **Painel** — "Estudou agora há pouco?" para registrar em 5 segundos, progresso de hoje, semana, mês, sequência, consistência, evolução, total do ano e acumulado, gráfico dos últimos 7 dias por matéria.
+- **Registrar estudo** — data, matéria, tempo, horário de início, nível de concentração e observações (até 1.000 caracteres, com contador). Prévia do total do dia antes de salvar; histórico com filtros, edição e exclusão com confirmação.
+- **Estatísticas** — períodos de 7/30/90 dias, 1 ano, tudo ou personalizado; os gráficos agrupam sozinhos por dia, semana, mês ou ano (nunca passam de 400 barras), então 30 anos de dados abrem sem travar. Tempo com linha da meta, matérias, acumulado, dia da semana, horários e dias em relação à meta.
+- **Calendário** — mapa de calor por mês ou ano inteiro (até 30 anos atrás), com as sessões de cada dia.
+- **Metas e matérias** — meta diária geral, dias por semana e meta por matéria (ex.: Inglês 30 min, Tecnologia 45 min), cores e progresso semanal.
+- **Timer de foco** — blocos de foco, pausa curta e pausa longa; ao terminar um bloco, a sessão é registrada sozinha na matéria escolhida. Continua contando se você trocar de página ou recarregar.
+- **Lumi, a corujinha** — assistente 100% local: "estudei bem essa semana?", "quanto estudei de inglês no mês?", "o que devo estudar agora?", "compare essa semana com a passada". Também age: registra ("estudei 1h30 de inglês hoje"), muda metas, inicia o timer, baixa seus dados — sempre com confirmação e botão Desfazer.
+- **Técnicas de estudo**, **Perguntas (FAQ)** e **Ajuda** — com busca que ignora acentos.
+- **Configurações** — tema claro/escuro/sistema, animações, cópia de segurança completa (.json) e planilha (.csv) com prévia detalhada antes de importar, validação linha a linha e opção de juntar ou substituir.
+- Funciona em **celular e computador**.
 
 ## Privacidade
 
-Todos os dados ficam **somente no seu navegador** (localStorage). Nada é enviado para servidores. Use a cópia de segurança em Configurações para guardar ou transferir tudo o que o site cria: noites, metas, preferências, dicas em prática e a conversa com o assistente.
-
-> O Sono em Dia é uma ferramenta de acompanhamento pessoal e não substitui orientação médica.
+Todos os dados ficam **somente no seu navegador** (localStorage). Nada é enviado para servidores. Use a cópia de segurança em Configurações para guardar ou transferir tudo para outro aparelho.
 
 ## Tecnologias
 
 HTML, CSS e JavaScript puro (módulos ES), sem etapa de build. Gráficos com [Chart.js](https://www.chartjs.org/) e fonte [Inter](https://rsms.me/inter/) (ambos incluídos localmente em `vendor/`).
 
-## Rodar localmente
-
-Por usar módulos ES, abra através de um servidor local (não direto pelo arquivo):
-
-```bash
-python -m http.server 8000
-```
-
-Depois acesse `http://localhost:8000`.
-
-## Publicar no GitHub Pages
-
-1. Envie os arquivos para o repositório (o `index.html` fica na raiz).
-2. No GitHub, abra **Settings → Pages**.
-3. Em **Build and deployment**, escolha **Deploy from a branch**, branch **main** e pasta **/ (root)**.
-4. Salve e aguarde alguns minutos; o endereço aparece no topo da página de Pages.
-
-O arquivo `.nojekyll` garante que todos os arquivos sejam servidos como estão.
-
-## Créditos
-
-Desenvolvido por **Pablo Gonçalves Santos** + Claude e outras inteligências artificiais.
+Feito por Pablo Gonçalves Santos com Claude.

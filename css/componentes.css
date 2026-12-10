@@ -378,5 +378,12 @@ html.chat-cheio { overflow: hidden; }
 .bv-mats { grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); }
 .bv-mats button { font-size: .92rem; min-height: 46px; }
 .bv-mats button[aria-pressed="true"] { border-color: var(--roxo); background: var(--marca-10); color: var(--texto); box-shadow: inset 0 0 0 1px var(--roxo); }
-.bv-mats button[aria-pressed="true"]::before { content: '✓ '; color: var(--roxo-2); }
+.bv-mats button { position: relative; padding: 0 18px; overflow-wrap: anywhere; line-height: 1.15; }
+.bv-mats button[aria-pressed="true"]::before { content: '✓'; position: absolute; top: 3px; left: 6px; font-size: .72rem; color: var(--roxo-2); }
 .bv { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
+/* Celular: a barra de períodos quebra em linhas em vez de esconder opções */
+@media (max-width: 560px) {
+  .segmentos { flex-wrap: wrap; overflow-x: visible; }
+  .segmentos button { flex: 1 1 auto; }
+}

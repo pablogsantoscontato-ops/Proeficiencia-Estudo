@@ -70,8 +70,9 @@ export function abrirBoasVindas() {
     A.salvarMetas({ ...A.metas(), diariaMin: meta });
     const atuais = A.materias();
     const manter = atuais.filter((x) => escolhidas.has(x.nome));
-    const novas = [...escolhidas].filter((n) => !atuais.some((x) => x.nome === n)).map((nome, i) => ({ nome, cor: A.CORES_MATERIA[(manter.length + i) % A.CORES_MATERIA.length], metaMin: 0 }));
-    if (manter.length + novas.length) A.salvarMaterias([...manter, ...novas]);
+    const lista = manter.slice();
+    [...escolhidas].filter((n) => !atuais.some((x) => x.nome === n)).forEach((nome) => lista.push({ nome, cor: A.corLivre(lista), metaMin: 0 }));
+    if (lista.length) A.salvarMaterias(lista);
   }
 
   function fechar(destino) {

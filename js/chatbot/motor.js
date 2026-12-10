@@ -73,8 +73,8 @@ const INTENCOES = [
     frases: ['minha meta', 'bati a meta', 'bater a meta', 'quanto falta', 'falta quanto', 'meta de hoje', 'meta da semana', 'cumpri a meta', 'atingi a meta', 'metas das materias'],
     palavras: ['meta', 'metas', 'objetivo', 'falta', 'faltam'] },
   { id: 'comparar', nome: 'Evolução', exemplo: 'Melhorei em relação à semana passada?',
-    frases: ['melhorei', 'piorei', 'comparar', 'comparado', 'em relacao a', 'semana passada', 'mes passado', 'minha evolucao', 'evolui', 'estou evoluindo', 'tendencia'],
-    palavras: ['evolucao', 'comparar', 'comparacao', 'melhorei', 'piorei', 'tendencia', 'progresso', 'evolui'] },
+    frases: ['melhorei', 'piorei', 'comparar', 'compare', 'compara', 'comparado', 'com a passada', 'com o passado', 'com a anterior', 'em relacao a', 'semana passada', 'mes passado', 'minha evolucao', 'evolui', 'estou evoluindo', 'tendencia'],
+    palavras: ['evolucao', 'comparar', 'compare', 'compara', 'comparacao', 'versus', 'vs', 'melhorei', 'piorei', 'tendencia', 'progresso', 'evolui'] },
   { id: 'agora', nome: 'O que estudar agora', exemplo: 'O que devo estudar agora?',
     frases: ['o que estudar', 'o que devo estudar', 'o que eu estudo', 'qual estudar', 'por onde comeco', 'por onde comecar', 'proxima materia', 'qual a proxima', 'me sugere', 'sugestao de estudo', 'o que falta estudar'],
     palavras: ['sugere', 'sugestao', 'recomenda', 'recomendacao', 'proxima'] },
@@ -224,7 +224,7 @@ const RESPOSTAS = {
     const s = C.sequencia();
     let txt = s.atual ? `Você está há ${pl(s.atual, 'dia', 'dias')} seguidos estudando${s.estudouHoje ? ' (hoje incluído)' : ' — falta estudar hoje para não perder a sequência'}.` : 'Sua sequência está zerada. Um bloco de 25 minutos hoje já recomeça a contagem!';
     txt += ` Seu recorde é de ${pl(s.recorde, 'dia', 'dias')}.`;
-    if (s.meta) txt += ` Batendo a meta, são ${pl(s.meta, 'dia', 'dias')} seguidos.`;
+    if (s.meta) txt += s.meta === 1 ? ' Batendo a meta, é o 1º dia da sequência.' : ` Batendo a meta, são ${s.meta} dias seguidos.`;
     if (s.atual && s.atual >= s.recorde) txt += ' Você está no seu recorde!';
     return { texto: txt, botoes: sug(s.estudouHoje ? 'Estudei bem essa semana?' : 'Iniciar foco', 'Estou sendo consistente?') };
   },
@@ -258,7 +258,9 @@ const RESPOSTAS = {
     else { a = { ini: D.somarDias(hoje, -6), fim: hoje }; b = { ini: D.somarDias(hoje, -13), fim: D.somarDias(hoje, -7) }; nomeA = 'os últimos 7 dias'; nomeB = 'os 7 dias anteriores'; }
     const ra = C.resumo(a.ini, a.fim), rb = C.resumo(b.ini, b.fim);
     const dif = ra.total - rb.total;
-    let txt = `Em ${nomeA} você estudou ${h(ra.total)} em ${pl(ra.dias, 'dia', 'dias')}; em ${nomeB}, ${h(rb.total)} em ${pl(rb.dias, 'dia', 'dias')}. `;
+    const em = (x) => (/^(os|as|o|a) /.test(x) ? 'n' + x : /^em /.test(x) ? x : 'em ' + x);
+    const emA = em(nomeA);
+    let txt = `${emA[0].toUpperCase() + emA.slice(1)} você estudou ${h(ra.total)} em ${pl(ra.dias, 'dia', 'dias')}; ${em(nomeB)}, ${h(rb.total)} em ${pl(rb.dias, 'dia', 'dias')}. `;
     txt += !rb.total && !ra.total ? 'Sem estudo nos dois períodos.' : dif > 0 ? `Você melhorou: +${h(dif)}${rb.total ? ` (${pctTxt(dif, rb.total)}% a mais)` : ''}!` : dif < 0 ? `Caiu ${h(-dif)}${rb.total ? ` (${pctTxt(-dif, rb.total)}% a menos)` : ''}. Sem culpa: um bloco de foco hoje já ajuda a virar o jogo.` : 'Ficou igual.';
     const subiu = ra.porMateria.map((x) => ({ ...x, d: x.min - (rb.porMateria.find((y) => y.nome === x.nome)?.min || 0) })).sort((x, y) => y.d - x.d)[0];
     if (subiu && subiu.d > 0) txt += `\nO maior avanço foi em ${subiu.nome} (+${h(subiu.d)}).`;

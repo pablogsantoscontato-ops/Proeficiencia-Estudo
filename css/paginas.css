@@ -548,3 +548,8 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 #timer-mini[data-modo="curta"] { background: #2F9C7C; } #timer-mini[data-modo="longa"] { background: #3C74C4; }
 #timer-mini .ico { width: 16px; height: 16px; flex: none; }
 @media (max-width: 1023px) { #timer-mini { top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); } }
+
+/* Configurações: a cópia de segurança ocupa a largura toda (relatório de importação precisa de espaço) */
+.grade-config #sec-backup { grid-column: 1 / -1; }
+#sec-backup .btn { white-space: normal; text-align: center; height: auto; min-height: 44px; }
+.grade-config { grid-auto-flow: row dense; }

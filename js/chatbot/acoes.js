@@ -5,7 +5,7 @@
    ========================================================== */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { metas, salvarMetas, registros, excluirRegistro, salvarRegistro, prefs, salvarPrefs, materias, salvarMaterias, acharMateria, nomeMateria, CORES_MATERIA, MAX_SESSAO_MIN } from '../armazenamento.js';
+import { metas, salvarMetas, registros, excluirRegistro, salvarRegistro, prefs, salvarPrefs, materias, salvarMaterias, acharMateria, nomeMateria, corLivre, MAX_SESSAO_MIN } from '../armazenamento.js';
 
 export const PAGINAS_CHAT = [
   { id: 'dashboard', nome: 'Painel', termos: ['painel', 'inicio', 'dashboard', 'pagina inicial', 'home'] },
@@ -63,7 +63,17 @@ export function acharMateriaNoTexto(n) {
   return (nomes.find((x) => pad.includes(' ' + x.k + ' ')) || {}).nome || null;
 }
 
-const titulo = (t) => t.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
+/** Recupera do texto original a grafia com acentos ("fisica" → "física"). */
+function comAcentos(alvo, original) {
+  const orig = String(original).split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
+  const ps = alvo.split(' ');
+  for (let i = 0; i + ps.length <= orig.length; i++) {
+    if (ps.every((w, j) => sem(orig[i + j]) === w)) return orig.slice(i, i + ps.length).join(' ').toLowerCase();
+  }
+  return alvo;
+}
+
+const titulo = (t) => t.replace(/(^|\s)(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
 
 /** Detecta um comando. Retorna null se a mensagem for uma pergunta comum. */
 export function detectarComando(n, original) {
@@ -77,7 +87,7 @@ export function detectarComando(n, original) {
       let nova = false;
       if (!materia) {
         const m = /\b(?:de|em|sobre)\s+([a-z][a-z0-9 ]{1,38}?)(?=\s+(?:hoje|ontem|anteontem|no dia|dia|as|agora|e|sobre|com|pela|pelo)\b|\s*$)/.exec(n.replace(/\d{1,2}(\.\d+)?\s*(h|hr|hrs|hora|horas|min|minutos?)\b/g, ' ').replace(/\s+/g, ' ').trim());
-        if (m && !/^(estudo|estudar|hoje|ontem|tempo|foco)$/.test(m[1].trim())) { materia = titulo(m[1].trim()); nova = true; }
+        if (m && !/^(estudo|estudar|hoje|ontem|tempo|foco)$/.test(m[1].trim())) { materia = titulo(comAcentos(m[1].trim(), original)); nova = true; }
       }
       const obsM = /(?:sobre|:)\s+(.{3,})$/.exec(original.trim());
       return { tipo: 'registrar', minutos: min, materia, nova, data: lerDia(n), obs: obsM && materia ? obsM[1].slice(0, 300) : '' };
@@ -86,7 +96,8 @@ export function detectarComando(n, original) {
   }
 
   // Meta de uma matéria: "meta de inglês 40 min", "mudar a meta de tecnologia para 1h"
-  if (!pergunta && /\bmeta\b/.test(n) && /(mudar|mude|muda|alterar|altere|trocar|definir|defina|colocar|coloca|ajustar|quero|para|pra|de)\b/.test(n)) {
+  const querPorDia = /\b(quero|pretendo|vou|preciso|devo|tenho que)\b.*\bestudar\b.*\b(por dia|todo dia|todos os dias|diariamente)\b/.test(n);
+  if (!pergunta && (querPorDia || /\bmeta\b/.test(n)) && /(mudar|mude|muda|alterar|altere|trocar|definir|defina|colocar|coloca|ajustar|quero|para|pra|de)\b/.test(n)) {
     const mat = acharMateriaNoTexto(n);
     const min = lerDuracao(n) ?? (/\b(\d{1,3})\b/.test(n) && mat ? +/\b(\d{1,3})\b/.exec(n)[1] : null);
     if (mat && min !== null) {
@@ -175,7 +186,7 @@ export function prepararComando(cmd) {
       const nome = nomeMateria(cmd.nome);
       if (!nome) return { texto: 'Não entendi o nome da matéria.' };
       if (acharMateria(nome)) return { texto: `${nome} já está nas suas matérias.` };
-      const l = materias(); l.push({ nome, cor: CORES_MATERIA[l.length % CORES_MATERIA.length], metaMin: 0 }); salvarMaterias(l);
+      const l = materias(); l.push({ nome, cor: corLivre(l), metaMin: 0 }); salvarMaterias(l);
       return { texto: `Adicionei ${nome} às suas matérias. Quer definir uma meta diária? Diga, por exemplo: "meta de ${nome} 30 min".`, botoes: [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'removerMateria', dados: { nome } } }, { rotulo: 'Ver matérias', tipo: 'ir', valor: 'metas' }] };
     }
     case 'apagarUltimo': {
@@ -247,7 +258,7 @@ export async function executarAcao(acao, dados) {
       const l = materias();
       const i = l.findIndex((m) => sem(m.nome) === sem(dados.materia));
       const antes = i >= 0 ? l[i].metaMin : null;
-      if (i >= 0) l[i].metaMin = dados.minutos; else l.push({ nome: nomeMateria(dados.materia), cor: CORES_MATERIA[l.length % CORES_MATERIA.length], metaMin: dados.minutos });
+      if (i >= 0) l[i].metaMin = dados.minutos; else l.push({ nome: nomeMateria(dados.materia), cor: corLivre(l), metaMin: dados.minutos });
       salvarMaterias(l);
       return { texto: `Meta de ${dados.materia}: ${dados.minutos ? h(dados.minutos) + ' por dia' : 'sem meta'}.`, botoes: antes !== null ? [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'metaMateria', dados: { materia: dados.materia, minutos: antes } } }] : [] };
     }
