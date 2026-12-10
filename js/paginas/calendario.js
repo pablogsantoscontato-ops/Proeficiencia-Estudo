@@ -226,7 +226,24 @@ export function montar(el, params) {
       <div class="total-mes"><b>${D.fmtDur(r.total)}</b><span>de estudo em ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}</span></div>
       <div class="resumo-grade"><div><small>Média nos dias estudados</small><b>${D.fmtDur(r.mediaDiaEstudado, true)}</b></div><div><small>Dias na meta</small><b>${r.diasMeta}</b></div>
       <div><small>Melhor mês</small><b>${MESES[melhor.m - 1]}</b></div><div><small>Matéria campeã</small><b>${esc(r.porMateria[0].nome)}</b></div></div>`;
+    box.insertAdjacentHTML('beforeend', todosAnos(a));
   }
+  /** Comparação de todos os anos com estudo (clique para abrir o ano). */
+  function todosAnos(a) {
+    const p = C.primeiraData(); if (!p) return '';
+    const hojeA = D.lerData(D.hojeISO()).a;
+    const ini = Math.max(D.lerData(p).a, hojeA - 40);
+    const lista = [];
+    for (let y = hojeA; y >= ini; y--) { const t = C.resumo(D.paraISO(y, 1, 1), D.paraISO(y, 12, 31)).total; if (t || y === hojeA) lista.push({ y, t }); }
+    if (lista.length < 2) return '';
+    const max = Math.max(...lista.map((x) => x.t)) || 1;
+    return `<div class="anos-lista"><p class="anos-tit">Todos os anos</p><ul>${lista.map((x) => `<li><button type="button" data-ir-ano="${x.y}" class="${x.y === a ? 'atual' : ''}" ${x.y === a ? 'aria-current="true"' : ''}>
+      <span class="anos-y">${x.y}</span><span class="anos-barra"><i style="width:${Math.max(2, Math.round((x.t / max) * 100))}%"></i></span><b>${D.fmtDur(x.t, true)}</b></button></li>`).join('')}</ul></div>`;
+  }
+  $('#cal-total', el).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ir-ano]'); if (!b) return;
+    atual = { ...atual, a: +b.dataset.irAno }; visao = 'ano'; render();
+  });
 
   function detalhe() {
     const box = $('#cal-detalhe', el);

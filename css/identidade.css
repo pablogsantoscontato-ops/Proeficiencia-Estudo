@@ -45,11 +45,11 @@
   --texto-2: #5F5250;
   --texto-3: #8F807C;
   --pontos: rgba(120, 70, 60, .13);
-  /* vermelho suave e limpo (menos saturado que o carmim) */
-  --lateral-1: #A9555A;
-  --lateral-2: #96494E;
+  /* carmim profundo: forte, mas fosco (não cansa a vista) */
+  --lateral-1: #A3343C;
+  --lateral-2: #872A31;
   --lateral-texto: #FFF7F5;
-  --lateral-texto-2: #F7DEDC;
+  --lateral-texto-2: #F3D2D0;
   --lateral-borda: rgba(255, 255, 255, .18);
 }
 
@@ -133,8 +133,8 @@ h1, .cab-pagina h1 {
   background: var(--roxo); color: #fff;
   box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--roxo) 90%, transparent);
 }
-:root[data-tema="claro"] .sidebar .nav-item.ativo { background: #FFFDF8; color: #8A3B40; box-shadow: 0 6px 16px -12px rgba(60, 20, 20, .45); }
-:root[data-tema="claro"] .sidebar .nav-item.ativo .ico { color: #A9474C; }
+:root[data-tema="claro"] .sidebar .nav-item.ativo { background: #FFFDF8; color: #8E2B32; box-shadow: 0 6px 16px -12px rgba(60, 20, 20, .45); }
+:root[data-tema="claro"] .sidebar .nav-item.ativo .ico { color: #A3343C; }
 :root[data-tema="claro"] .sidebar .nav-item:hover { background: rgba(255, 255, 255, .12); }
 .sidebar .nav-item.ativo::before { display: none; }
 .sidebar .nav-item.ativo .ico { color: #fff; }

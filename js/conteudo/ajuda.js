@@ -85,7 +85,7 @@ export const AJUDA = [
     passos: [
       'Use as setas, deslize para os lados (celular) ou escolha mês e ano nos seletores — até 30 anos atrás.',
       '"Ir para a data" pula direto para qualquer dia. "Hoje" volta ao mês atual.',
-      '"Ano inteiro" mostra os 12 meses como um mapa de calor; toque num mês para abri-lo.',
+      '"Ano inteiro" mostra os 12 meses como um mapa de calor; toque num mês para abri-lo. Embaixo, "Todos os anos" compara o total de cada ano — toque num ano para abri-lo. O cartão "Total do ano" do Painel mostra sempre o ano atual e tem o atalho "Ver outros anos" para cá.',
       'Toque em um dia para ver as sessões, editar ou adicionar outra.',
     ],
     campos: [['Cores', 'Cinza: sem estudo. Vermelho claro: menos da metade da meta. Médio: mais da metade. Forte com ✓: meta batida. Gradiente: 150% da meta ou mais.']] },

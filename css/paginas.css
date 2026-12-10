@@ -627,3 +627,20 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .som-play .ico { width: 13px; height: 13px; margin-left: 2px; }
 .som-op.tocando .som-play { animation: pulsar .5s var(--ease) 2; }
 @media (max-width: 560px) { .sons-timer { grid-template-columns: minmax(0, 1fr); } }
+/* Dashboard: link "Ver outros anos" */
+.tile-anos { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--roxo-2); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.tile-anos::after { content: "→"; transition: transform var(--t-rapido); }
+.tile-anos:hover::after { transform: translateX(2px); }
+.tile-desc .tile-anos { display: flex; width: max-content; }
+.tile-anos:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* Calendário: comparação de todos os anos */
+.anos-lista { margin-top: var(--e5); padding-top: var(--e4); border-top: 1px solid var(--borda); }
+.anos-tit { margin: 0 0 8px; font-size: .68rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-3); }
+.anos-lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; }
+.anos-lista button { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border: 0; border-radius: var(--r); background: none; color: var(--texto); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+.anos-lista button:hover { background: var(--card-2); }
+.anos-lista button.atual { background: var(--marca-10); }
+.anos-y { font-weight: 700; font-variant-numeric: tabular-nums; }
+.anos-barra { height: 6px; border-radius: 6px; background: var(--card-2); overflow: hidden; }
+.anos-barra i { display: block; height: 100%; border-radius: inherit; background: var(--roxo); }
+.anos-lista b { font-variant-numeric: tabular-nums; font-size: .82rem; }

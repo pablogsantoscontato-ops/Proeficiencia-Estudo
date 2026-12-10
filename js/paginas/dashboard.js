@@ -84,7 +84,9 @@ export function montar(el) {
     ${tile({ ic: 'alvo', titulo: 'Consistência', valor: cons.pct === null ? '—' : `<span class="conta" data-n="${cons.pct}">${cons.pct}</span>`, unidade: cons.pct === null ? '' : '%', desc: cons.pct === null ? 'Registre estudos para calcular' : `${cons.dias} de ${cons.periodo} dias com estudo`, barra: cons.pct ?? 0 })}
     ${tile({ ic: 'relogio', titulo: 'Média diária (7 dias)', valor: D.fmtDur(ind.ult7.mediaDiaria, true), desc: `Meta: ${D.fmtDur(ind.metaDia, true)} por dia`, spark: sparkline(serie7, { cor: 'var(--acento)' }) })}
     ${tile({ ic: ev !== null && ev < 0 ? 'descer' : 'subir', titulo: 'Evolução', valor: ev === null ? '—' : (ev >= 0 ? '+' : '−') + D.fmtDur(Math.abs(ev), true), desc: ev === null ? 'Dados insuficientes para comparar' : 'últimos 7 dias vs. 7 anteriores', extra: ev !== null ? `<span class="pilula ${ev >= 0 ? 'verde' : 'amarelo'}" style="margin-left:auto">${ev >= 0 ? 'subiu' : 'caiu'}</span>` : '' })}
-    ${tile({ ic: 'trofeu', titulo: `Total de ${D.lerData(hoje).a}`, valor: D.fmtDur(ind.ano.total, true), desc: ind.ano.dias ? `${ind.ano.dias} dias estudados` : 'Sem estudo neste ano' })}
+    ${tile({ ic: 'trofeu', titulo: `Total de ${D.lerData(hoje).a}`, valor: D.fmtDur(ind.ano.total, true),
+      desc: `${ind.ano.dias ? `${ind.ano.dias} ${ind.ano.dias === 1 ? 'dia estudado' : 'dias estudados'}` : 'Sem estudo neste ano'}<a class="tile-anos" href="#calendario?ano=${D.lerData(hoje).a}">Ver outros anos</a>`,
+      extra: `<a class="tile-link" href="#calendario?ano=${D.lerData(hoje).a}" aria-label="Ver o total de outros anos" title="Ver outros anos">${icone('dir')}</a>` })}
     ${tile({ ic: 'capelo', titulo: 'Total acumulado', valor: D.fmtDur(ind.total, true), desc: `${registros().length} ${registros().length === 1 ? 'sessão registrada' : 'sessões registradas'}` })}
   </section>
 
