@@ -1,0 +1,258 @@
+/* Calendário de estudo: visão por mês ou por ano, com saltos para qualquer mês, ano ou data.
+   Fevereiro tem 29 dias em anos bissextos (calculado, nunca fixo). */
+import * as D from '../datas.js';
+import * as C from '../calculos.js';
+import { registros, corMateria } from '../armazenamento.js';
+import { icone } from '../icones.js';
+import { $, $$, esc, botaoAjuda } from '../ui.js';
+
+let atual = null; // {a, m}
+let visao = 'mes';
+let selecionado = null;
+
+/** Intensidade do dia em relação à meta: q1 (<50%), q2 (50–99%), q3 (meta), q4 (150%+). */
+const nivel = (min, meta) => (!min ? 'cinza' : min >= meta * 1.5 ? 'q4' : min >= meta ? 'q3' : min >= meta * 0.5 ? 'q2' : 'q1');
+const MESES = D.NOMES_MESES.map((n) => n[0].toUpperCase() + n.slice(1));
+
+export function montar(el, params) {
+  const hoje = D.lerData(D.hojeISO());
+  const prim = C.primeiraData();
+  const anoMin = Math.min(prim ? D.lerData(prim).a : hoje.a, hoje.a - 30);
+  const ini = { a: anoMin, m: 1 };
+  const anoMax = hoje.a + 1;
+  visao = 'mes';
+  if (params.mes && /^\d{4}-\d{2}$/.test(params.mes)) { const [a, m] = params.mes.split('-').map(Number); if (m >= 1 && m <= 12) atual = { a, m }; }
+  if (params.ano && /^\d{4}$/.test(params.ano)) { atual = { a: +params.ano, m: atual?.m || 1 }; visao = 'ano'; }
+  if (params.data && D.dataValida(params.data)) { const x = D.lerData(params.data); atual = { a: x.a, m: x.m }; }
+  if (!atual) atual = { a: hoje.a, m: hoje.m };
+  if (atual.a < ini.a || (atual.a === ini.a && atual.m < ini.m)) atual = { a: ini.a, m: ini.m };
+  selecionado = params.data && D.dataValida(params.data) ? params.data : null;
+
+  const anos = []; for (let a = anoMax; a >= anoMin; a--) anos.push(a);
+
+  el.innerHTML = `
+  <div class="cab-pagina entra">
+    <div><div class="cab-titulo"><h1>Calendário</h1>${botaoAjuda('calendario')}</div>
+    <p class="sub">Cada quadrado é um dia: quanto mais vermelho, mais você estudou em relação à meta. Escolha qualquer mês e ano (até 30 anos atrás) ou veja o ano inteiro de uma vez.</p></div>
+  </div>
+  <div class="card entra cal-barra">
+    <div class="segmentos" role="tablist" aria-label="Tipo de visualização">
+      <button type="button" role="tab" data-visao="mes">Mês</button><button type="button" role="tab" data-visao="ano">Ano inteiro</button>
+    </div>
+    <div class="cal-saltos">
+      <label class="campo campo-inline" id="wrap-mes"><span class="rotulo">Mês</span><select id="sel-mes">${MESES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></label>
+      <label class="campo campo-inline"><span class="rotulo">Ano</span><select id="sel-ano">${anos.map((a) => `<option value="${a}">${a}</option>`).join('')}</select></label>
+      <label class="campo campo-inline"><span class="rotulo">Ir para a data</span><input type="date" id="sel-data" min="${anoMin}-01-01" max="${D.somarDias(D.hojeISO(), 366)}"></label>
+      <button type="button" class="btn btn-sec btn-peq" id="cal-hoje">Hoje</button>
+    </div>
+    <div class="cal-atalhos" aria-label="Atalhos">
+      <span class="mini">Atalhos:</span>
+      <button type="button" class="chip" data-voltar="1">Mês passado</button>
+      <button type="button" class="chip" data-voltar="6">6 meses atrás</button>
+      <button type="button" class="chip" data-voltar="12">1 ano atrás</button>
+    </div>
+  </div>
+  <div class="grade grade-cal">
+    <section class="card entra cal-card">
+      <div class="cal-topo">
+        <button class="btn-icone" id="cal-ant" aria-label="Anterior">${icone('esq')}</button>
+        <h2 id="cal-titulo" aria-live="polite"></h2>
+        <button class="btn-icone" id="cal-prox" aria-label="Próximo">${icone('dir')}</button>
+      </div>
+      <div id="cal-corpo"></div>
+      <div class="cal-legenda">
+        <span><i class="ponto cal-cinza"></i>Sem estudo</span><span><i class="ponto cal-q1"></i>Menos da metade</span><span><i class="ponto cal-q2"></i>Mais da metade</span>
+        <span><i class="ponto cal-q3"></i>Meta batida</span><span><i class="ponto cal-q4"></i>150% da meta</span>
+      </div>
+    </section>
+    <aside class="grade cal-lado">
+      <section class="card entra" id="cal-total"></section>
+      <section class="card entra" id="cal-detalhe"></section>
+    </aside>
+  </div>`;
+
+  const corpo = $('#cal-corpo', el);
+  const selMes = $('#sel-mes', el), selAno = $('#sel-ano', el), selData = $('#sel-data', el);
+
+  $('#cal-ant', el).onclick = () => mudar(-1);
+  $('#cal-prox', el).onclick = () => mudar(1);
+  $('#cal-hoje', el).onclick = () => { atual = { a: hoje.a, m: hoje.m }; visao = 'mes'; selecionado = D.hojeISO(); render(); };
+  selMes.onchange = () => { atual = { ...atual, m: +selMes.value }; selecionado = null; render(); };
+  selAno.onchange = () => { atual = { ...atual, a: +selAno.value }; selecionado = null; render(); };
+  selData.onchange = () => { if (!D.dataValida(selData.value)) return; const x = D.lerData(selData.value); atual = { a: x.a, m: x.m }; visao = 'mes'; selecionado = selData.value; render(); };
+  $$('[data-visao]', el).forEach((b) => (b.onclick = () => { visao = b.dataset.visao; render(); }));
+  $$('[data-voltar]', el).forEach((b) => (b.onclick = () => {
+    const iso = D.somarMeses(D.paraISO(hoje.a, hoje.m, 1), -Number(b.dataset.voltar));
+    const x = D.lerData(iso); atual = { a: x.a, m: x.m }; visao = 'mes'; selecionado = null; render();
+  }));
+  const antesIni = (a, m) => a < ini.a || (a === ini.a && m < ini.m);
+
+  // Gesto de deslizar (celular)
+  let x0 = null, y0 = null;
+  corpo.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  corpo.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) mudar(dx < 0 ? 1 : -1);
+    x0 = null;
+  }, { passive: true });
+
+  corpo.addEventListener('click', (e) => {
+    const mes = e.target.closest('[data-abrir-mes]');
+    if (mes) { const [a, m] = mes.dataset.abrirMes.split('-').map(Number); atual = { a, m }; visao = 'mes'; selecionado = null; render(); return; }
+    const b = e.target.closest('[data-dia]');
+    if (b) { selecionado = b.dataset.dia; marcarSel(); detalhe(); if (window.matchMedia('(max-width: 1099px)').matches) $('#cal-detalhe', el).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  });
+  corpo.addEventListener('keydown', (e) => {
+    const b = e.target.closest('.cal-grade [data-dia]'); if (!b) return;
+    const passos = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (passos[e.key] === undefined) return;
+    e.preventDefault();
+    const novo = D.somarDias(b.dataset.dia, passos[e.key]);
+    const x = D.lerData(novo);
+    selecionado = novo;
+    if (x.m !== atual.m || x.a !== atual.a) { atual = { a: x.a, m: x.m }; render(); } else { marcarSel(); detalhe(); }
+    $(`.cal-grade [data-dia="${novo}"]`, el)?.focus();
+  });
+
+  function mudar(n) {
+    if (visao === 'ano') { if (atual.a + n < ini.a) return; atual = { ...atual, a: atual.a + n }; }
+    else { let m = atual.m + n, a = atual.a; if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; } if (antesIni(a, m)) return; atual = { a, m }; }
+    selecionado = null;
+    corpo.classList.remove('desliza-esq', 'desliza-dir'); void corpo.offsetWidth;
+    corpo.classList.add(n > 0 ? 'desliza-esq' : 'desliza-dir');
+    render();
+  }
+
+  function sincronizarControles() {
+    if (![...selAno.options].some((o) => +o.value === atual.a)) selAno.insertAdjacentHTML('beforeend', `<option value="${atual.a}">${atual.a}</option>`);
+    if (visao === 'mes' && antesIni(atual.a, atual.m)) atual = { a: ini.a, m: ini.m };
+    [...selMes.options].forEach((o) => { o.disabled = antesIni(atual.a, +o.value); });
+    selMes.value = atual.m; selAno.value = atual.a;
+    $('#cal-ant', el).disabled = visao === 'ano' ? atual.a <= ini.a : antesIni(atual.m === 1 ? atual.a - 1 : atual.a, atual.m === 1 ? 12 : atual.m - 1);
+    $$('[data-voltar]', el).forEach((b) => { const x = D.lerData(D.somarMeses(D.paraISO(hoje.a, hoje.m, 1), -Number(b.dataset.voltar))); b.hidden = antesIni(x.a, x.m); });
+    $('.cal-atalhos', el).hidden = $$('[data-voltar]', el).every((b) => b.hidden);
+    $('#wrap-mes', el).hidden = visao === 'ano';
+    $$('[data-visao]', el).forEach((b) => b.setAttribute('aria-selected', b.dataset.visao === visao));
+    $('#cal-ant', el).setAttribute('aria-label', visao === 'ano' ? 'Ano anterior' : 'Mês anterior');
+    $('#cal-prox', el).setAttribute('aria-label', visao === 'ano' ? 'Próximo ano' : 'Próximo mês');
+    history.replaceState(null, '', visao === 'ano' ? `#calendario?ano=${atual.a}` : `#calendario?mes=${atual.a}-${String(atual.m).padStart(2, '0')}`);
+  }
+
+  function render() {
+    sincronizarControles();
+    if (visao === 'ano') { renderAno(); totalAno(); } else { renderMes(); totalMes(); }
+    detalhe();
+  }
+
+  function infoDia(iso, mapa, meta) {
+    const v = mapa.get(iso);
+    const min = v ? v.total : 0;
+    return { v, min, cl: C.classificar(min, meta), cor: nivel(min, meta) };
+  }
+
+  function renderMes() {
+    const { a, m } = atual;
+    $('#cal-titulo', el).textContent = `${MESES[m - 1]} de ${a}`;
+    const meta = C.metaDia();
+    const mapa = C.porDia();
+    const offset = D.diaSemana(D.paraISO(a, m, 1));
+    const dias = D.diasNoMes(m, a);
+    const hojeIso = D.hojeISO();
+    let html = `<div class="cal-semana" aria-hidden="true">${D.DIAS_CURTOS.map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-grade" role="grid">`;
+    for (let i = 0; i < offset; i++) html += '<span class="cal-vazio" aria-hidden="true"></span>';
+    for (let d = 1; d <= dias; d++) {
+      const iso = D.paraISO(a, m, d);
+      const { v, min, cl, cor } = infoDia(iso, mapa, meta);
+      const dica = v ? `${D.fmtData(iso)}: ${D.fmtDur(min)} · ${C.ROTULO_CLASSE[cl]}` : `${D.fmtData(iso)}: sem estudo`;
+      html += `<button type="button" class="cal-dia cal-${cor}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" data-dia="${iso}" role="gridcell" aria-label="${esc(dica)}" title="${esc(dica)}" tabindex="${iso === (selecionado || hojeIso) ? 0 : -1}">
+        <span class="cal-num">${d}</span>${v ? `<span class="cal-h">${D.fmtDur(min, true)}</span>` : ''}</button>`;
+    }
+    corpo.innerHTML = html + '</div>';
+    const grade = $('.cal-grade', corpo);
+    if (!$('[tabindex="0"]', grade)) grade.querySelector('.cal-dia')?.setAttribute('tabindex', '0');
+    marcarSel();
+  }
+
+  function renderAno() {
+    const { a } = atual;
+    $('#cal-titulo', el).textContent = `Ano de ${a}`;
+    const meta = C.metaDia();
+    const mapa = C.porDia();
+    const hojeIso = D.hojeISO();
+    let html = '<div class="cal-ano">';
+    for (let m = 1; m <= 12; m++) {
+      const offset = D.diaSemana(D.paraISO(a, m, 1));
+      const dias = D.diasNoMes(m, a);
+      let n = 0, cel = '';
+      for (let i = 0; i < offset; i++) cel += '<i class="ca-vazio"></i>';
+      for (let d = 1; d <= dias; d++) {
+        const iso = D.paraISO(a, m, d);
+        const { v, min, cor } = infoDia(iso, mapa, meta);
+        if (v) n++;
+        cel += `<i class="ca-d cal-${cor}${iso === hojeIso ? ' hoje' : ''}${iso > hojeIso ? ' futuro' : ''}" title="${D.fmtData(iso)}${v ? ': ' + D.fmtDur(min) : ''}"></i>`;
+      }
+      html += `<button type="button" class="ca-mes" data-abrir-mes="${a}-${m}" aria-label="Abrir ${MESES[m - 1]} de ${a}: ${n} dias com estudo">
+        <span class="ca-nome">${MESES[m - 1]}<small>${n ? n + (n === 1 ? ' dia' : ' dias') : '—'}</small></span><span class="ca-grade">${cel}</span></button>`;
+    }
+    corpo.innerHTML = html + '</div><p class="mini cal-ano-dica">Toque em um mês para abri-lo.</p>';
+  }
+
+  function marcarSel() {
+    $$('.cal-grade .cal-dia', corpo).forEach((b) => { const s = b.dataset.dia === selecionado; b.classList.toggle('sel', s); b.setAttribute('aria-selected', s); if (s) b.tabIndex = 0; });
+  }
+
+  function totalMes() {
+    const t = C.totalMes(D.paraISO(atual.a, atual.m, 1));
+    const meta = C.metaDia();
+    const top = t.porMateria.slice(0, 4);
+    $('#cal-total', el).innerHTML = `<div class="card-cab"><h2>${icone('relogio')} Resumo de ${MESES[atual.m - 1].toLowerCase()}</h2><span class="pilula">${t.diasMes} dias${atual.m === 2 && t.diasMes === 29 ? ' · bissexto' : ''}</span></div>
+      ${t.sessoes ? `<div class="total-mes"><b>${D.fmtDur(t.total)}</b><span>de estudo em ${t.dias} ${t.dias === 1 ? 'dia' : 'dias'} (${t.sessoes} ${t.sessoes === 1 ? 'sessão' : 'sessões'})</span></div>
+      <div class="resumo-grade"><div><small>Média por dia do mês</small><b>${D.fmtDur(Math.round(t.total / t.diasMes), true)}</b></div><div><small>Dias na meta (${D.fmtDur(meta, true)})</small><b>${t.diasMeta} de ${t.diasMes}</b></div></div>
+      <div class="barra" title="Dias com estudo no mês"><div class="barra-valor" style="width:${Math.round((t.dias / t.diasMes) * 100)}%"></div></div>
+      <ul class="lista-mat compacta">${top.map((m) => `<li><div class="lm-topo"><span><i class="ponto" style="background:${corMateria(m.nome)}"></i>${esc(m.nome)}</span><b>${D.fmtDur(m.min, true)}</b></div></li>`).join('')}</ul>`
+      : '<p class="mini">Nenhum estudo registrado neste mês.</p>'}`;
+  }
+
+  function totalAno() {
+    const { a } = atual;
+    const box = $('#cal-total', el);
+    const r = C.resumo(D.paraISO(a, 1, 1), D.paraISO(a, 12, 31));
+    if (!r.sessoes) { box.innerHTML = `<div class="card-cab"><h2>${icone('relogio')} Resumo de ${a}</h2></div><p class="mini">Nenhum estudo registrado neste ano.</p>`; return; }
+    let melhor = null;
+    for (let m = 1; m <= 12; m++) { const t = C.resumo(D.paraISO(a, m, 1), D.paraISO(a, m, D.diasNoMes(m, a))); if (!melhor || t.total > melhor.t) melhor = { m, t: t.total }; }
+    const diasAno = D.diasNoAno(a);
+    box.innerHTML = `<div class="card-cab"><h2>${icone('relogio')} Resumo de ${a}</h2><span class="pilula">${diasAno} dias${diasAno === 366 ? ' · bissexto' : ''}</span></div>
+      <div class="total-mes"><b>${D.fmtDur(r.total)}</b><span>de estudo em ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}</span></div>
+      <div class="resumo-grade"><div><small>Média nos dias estudados</small><b>${D.fmtDur(r.mediaDiaEstudado, true)}</b></div><div><small>Dias na meta</small><b>${r.diasMeta}</b></div>
+      <div><small>Melhor mês</small><b>${MESES[melhor.m - 1]}</b></div><div><small>Matéria campeã</small><b>${esc(r.porMateria[0].nome)}</b></div></div>`;
+  }
+
+  function detalhe() {
+    const box = $('#cal-detalhe', el);
+    if (visao === 'ano') { box.hidden = true; return; }
+    box.hidden = false;
+    if (!selecionado) { box.innerHTML = `<div class="card-cab"><h2>${icone('calendario')} Detalhes do dia</h2></div><p class="mini">Toque em um dia do calendário para ver as sessões de estudo daquele dia.</p>`; return; }
+    const sess = registros().filter((x) => x.data === selecionado);
+    const meta = C.metaDia();
+    const podeRegistrar = selecionado <= D.hojeISO();
+    if (!sess.length) {
+      box.innerHTML = `<div class="card-cab"><h2>${icone('calendario')} ${esc(D.fmtDataLonga(selecionado))}</h2></div>
+        <p class="mini">Nenhum estudo registrado neste dia.</p>
+        ${podeRegistrar ? `<a class="btn btn-primario" href="#registrar?data=${selecionado}">${icone('plus')} Registrar estudo neste dia</a>` : ''}`;
+      return;
+    }
+    const total = sess.reduce((s, r) => s + r.minutos, 0);
+    const cl = C.classificar(total, meta), diff = total - meta;
+    box.innerHTML = `<div class="card-cab"><h2>${icone('livro')} ${esc(D.fmtDataLonga(selecionado))}</h2><span class="pilula ${cl === 'meta' ? 'verde' : cl === 'parcial' ? 'amarelo' : ''}">${C.ROTULO_CLASSE[cl]}</span></div>
+      <div class="det-grade">
+        <div><small>Total estudado</small><b>${D.fmtDur(total)}</b></div>
+        <div><small>Sua meta</small><b>${D.fmtDur(meta)}</b></div>
+        <div><small>Diferença</small><b class="cl-${cl}">${diff >= 0 ? '+' : '−'}${D.fmtDur(Math.abs(diff))}</b></div>
+      </div>
+      <ul class="det-sessoes">${sess.map((r) => `<li><i class="ponto" style="background:${corMateria(r.materia)};margin-top:6px"></i><span class="ds-info"><b>${esc(r.materia)} · ${D.fmtDur(r.minutos)}</b><small>${r.inicio ? 'às ' + r.inicio : 'sem horário'}${r.foco ? ' · ' + esc(C.rotuloFoco(r.foco)) : ''}${r.obs ? ' · “' + esc(r.obs.slice(0, 140)) + (r.obs.length > 140 ? '…' : '') + '”' : ''}</small></span><a class="btn-icone" href="#registrar?id=${r.id}" aria-label="Editar sessão" title="Editar">${icone('editar')}</a></li>`).join('')}</ul>
+      ${podeRegistrar ? `<a class="btn btn-sec" href="#registrar?data=${selecionado}">${icone('plus')} Adicionar sessão neste dia</a>` : ''}`;
+  }
+
+  render();
+}

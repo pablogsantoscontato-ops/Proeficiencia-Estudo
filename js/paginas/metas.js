@@ -1,0 +1,157 @@
+/* Metas (geral e por matéria) e progresso */
+import * as D from '../datas.js';
+import * as C from '../calculos.js';
+import { metas, salvarMetas, materias, salvarMaterias, registros, CORES_MATERIA, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria } from '../armazenamento.js';
+import { icone } from '../icones.js';
+import { $, $$, esc, anel, animarProgresso, contar, aviso, confirmar, botaoAjuda } from '../ui.js';
+import { graficoSobDemanda, cores, hexAlpha } from '../graficos.js';
+
+/** Formulário da meta geral (usado aqui, nas Configurações e nas boas-vindas). */
+export function formMetasHTML(m) {
+  return `<form id="form-metas" class="form-metas" novalidate>
+    <div class="linha-campos">
+      <div class="campo"><label for="m-h">Meta diária: horas</label><input type="number" id="m-h" inputmode="numeric" min="0" max="16" step="1" value="${Math.floor(m.diariaMin / 60)}"><span class="dica">Quanto tempo você quer estudar por dia, somando todas as matérias.</span></div>
+      <div class="campo"><label for="m-m">e minutos</label><input type="number" id="m-m" inputmode="numeric" min="0" max="59" step="5" value="${m.diariaMin % 60}"><span class="dica">Ex.: 1 hora e 30 minutos.</span></div>
+      <div class="campo"><label for="m-dias">Dias de estudo por semana</label><select id="m-dias">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${n === m.diasPorSemana ? 'selected' : ''}>${n} ${n === 1 ? 'dia' : 'dias'}</option>`).join('')}</select><span class="dica">Usado para calcular a meta da semana.</span></div>
+    </div>
+    <p class="mini" id="m-previa"></p>
+    <div class="erros" id="m-erro" role="alert"></div>
+    <button type="submit" class="btn btn-primario">${icone('check')} Salvar meta</button>
+  </form>`;
+}
+
+export function ligarFormMetas(raiz, aoSalvar) {
+  const ler = () => (Math.max(0, +$('#m-h', raiz).value || 0)) * 60 + Math.max(0, +$('#m-m', raiz).value || 0);
+  const previa = () => {
+    const d = ler(), n = +$('#m-dias', raiz).value;
+    $('#m-previa', raiz).textContent = d ? `Meta da semana: ${D.fmtDur(d * n)} (${D.fmtDur(d)} × ${n} ${n === 1 ? 'dia' : 'dias'}). Por mês, cerca de ${D.fmtDur(Math.round((d * n * 30.4) / 7), true)}.` : '';
+  };
+  $$('#form-metas input, #form-metas select', raiz).forEach((i) => i.addEventListener('input', previa));
+  previa();
+  $('#form-metas', raiz).addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (+$('#m-m', raiz).value > 59) { $('#m-erro', raiz).textContent = 'Os minutos vão de 0 a 59.'; return; }
+    const r = salvarMetas({ diariaMin: ler(), diasPorSemana: +$('#m-dias', raiz).value });
+    $('#m-erro', raiz).textContent = r.ok ? '' : r.erro;
+    if (r.ok) { aviso('Meta salva. Indicadores recalculados.'); aoSalvar && aoSalvar(); }
+  });
+}
+
+export function montar(el) {
+  const m = metas();
+  const ind = C.indicadores();
+
+
+  el.innerHTML = `
+  <div class="cab-pagina entra">
+    <div><div class="cab-titulo"><h1>Metas e matérias</h1>${botaoAjuda('metas')}</div>
+    <p class="sub">Defina quanto quer estudar por dia, no total e em cada matéria (ex.: Inglês 30 min, Tecnologia 45 min), e acompanhe seu progresso.</p></div>
+  </div>
+  <section class="grade grade-metas">
+    <article class="card entra metas-anel">
+      <div class="card-cab"><h2>${icone('alvo')} Meta da semana</h2><span class="mini">segunda a domingo</span></div>
+      <div class="metas-anel-corpo">
+        ${anel({ pct: ind.pctSemana, tam: 180, esp: 16, cls: 'anel-metas', conteudo: `<b class="anel-num" data-n="${ind.pctSemana}">0</b><span class="anel-pct">%</span><small>da meta semanal</small>` })}
+        <div class="metas-nums">
+          <div><small>Estudado</small><b>${D.fmtDur(ind.semana.total)}</b></div>
+          <div><small>Meta da semana</small><b>${D.fmtDur(ind.metaSemana)}</b></div>
+          <div><small>Hoje</small><b>${D.fmtDur(ind.hojeMin)} <span class="muted">/ ${D.fmtDur(ind.metaDia, true)}</span></b></div>
+          <div><small>Sequência na meta</small><b>${ind.sequencia.meta} ${ind.sequencia.meta === 1 ? 'dia' : 'dias'}</b></div>
+        </div>
+      </div>
+    </article>
+    <article class="card entra">
+      <div class="card-cab"><h2>${icone('relogio')} Meta geral</h2></div>
+      ${formMetasHTML(m)}
+    </article>
+  </section>
+
+  <section class="card entra">
+    <div class="card-cab"><h2>${icone('tag')} Matérias e metas por matéria</h2><span class="pilula" id="qtd-mat"></span></div>
+    <p class="mini">Coloque 0 na meta se a matéria não tiver meta diária. As cores aparecem nos gráficos e no calendário.</p>
+    <div id="lista-materias"></div>
+    <form class="nova-mat" id="nova-mat" novalidate>
+      <div class="campo"><label for="nm-nome">Nova matéria</label><input id="nm-nome" maxlength="${LIMITE_MATERIA}" placeholder="ex.: Espanhol, Física, Programação"></div>
+      <div class="campo campo-peq"><label for="nm-meta">Meta por dia (min)</label><input type="number" id="nm-meta" inputmode="numeric" min="0" max="720" step="5" value="30"></div>
+      <button class="btn btn-sec" type="submit">${icone('plus')} Adicionar</button>
+    </form>
+  </section>
+
+  <section class="grade grade-dash">
+    <article class="card entra"><div class="card-cab"><h2>${icone('check')} Matérias hoje</h2></div><div id="prog-hoje"></div></article>
+    <article class="card entra"><div class="card-cab"><h2>${icone('estatisticas')} Últimas 12 semanas</h2><span class="mini">linha = meta semanal</span></div><div class="grafico-caixa" id="g-sem"></div></article>
+  </section>`;
+
+  ligarFormMetas(el, () => window.dispatchEvent(new HashChangeEvent('hashchange')));
+
+  /* ---------- Matérias (edição em lista) ---------- */
+  let lista = materias();
+  const usadas = new Map(); registros().forEach((r) => usadas.set(r.materia, (usadas.get(r.materia) || 0) + 1));
+  function renderMaterias() {
+    $('#qtd-mat', el).textContent = `${lista.length} de ${MAX_MATERIAS}`;
+    $('#lista-materias', el).innerHTML = lista.length ? `<ul class="mat-edit">${lista.map((x, i) => `<li data-i="${i}">
+        <label class="mat-cor" title="Mudar cor"><input type="color" value="${x.cor}" data-campo="cor" aria-label="Cor de ${esc(x.nome)}"><i style="background:${x.cor}"></i></label>
+        <input class="mat-nome" value="${esc(x.nome)}" maxlength="${LIMITE_MATERIA}" data-campo="nome" aria-label="Nome da matéria">
+        <label class="mat-meta"><input type="number" min="0" max="720" step="5" value="${x.metaMin}" data-campo="metaMin" aria-label="Meta diária de ${esc(x.nome)} em minutos"><span>min/dia</span></label>
+        <span class="mini mat-uso">${usadas.get(x.nome) ? usadas.get(x.nome) + (usadas.get(x.nome) === 1 ? ' sessão' : ' sessões') : 'sem sessões'}</span>
+        <button type="button" class="btn-icone perigo" data-remover="${i}" aria-label="Remover ${esc(x.nome)}" title="Remover">${icone('lixo')}</button></li>`).join('')}</ul>`
+      : '<p class="mini">Nenhuma matéria ainda. Adicione abaixo.</p>';
+  }
+  function salvar(msg) { salvarMaterias(lista); lista = materias(); renderMaterias(); renderProg(); if (msg) aviso(msg); }
+  $('#lista-materias', el).addEventListener('change', (e) => {
+    const li = e.target.closest('[data-i]'); if (!li) return;
+    const i = +li.dataset.i, campo = e.target.dataset.campo;
+    if (campo === 'nome') {
+      const n = nomeMateria(e.target.value);
+      if (!n) { e.target.value = lista[i].nome; aviso('O nome não pode ficar vazio.', 'erro'); return; }
+      if (lista.some((x, k) => k !== i && x.nome.toLowerCase() === n.toLowerCase())) { e.target.value = lista[i].nome; aviso('Já existe uma matéria com esse nome.', 'erro'); return; }
+      lista[i].nome = n;
+      salvar('Nome atualizado. Sessões antigas continuam com o nome anterior.');
+    } else if (campo === 'metaMin') { lista[i].metaMin = Math.max(0, Math.min(720, Math.round(+e.target.value || 0))); salvar('Meta da matéria salva.'); }
+    else if (campo === 'cor') { lista[i].cor = /^#[0-9a-f]{6}$/i.test(e.target.value) ? e.target.value : lista[i].cor; salvar(); }
+  });
+  $('#lista-materias', el).addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-remover]'); if (!b) return;
+    const x = lista[+b.dataset.remover];
+    const ok = await confirmar({ titulo: `Remover ${x.nome}?`, texto: 'A matéria sai da lista e das metas. As sessões já registradas não são apagadas.', ok: 'Remover', perigo: true });
+    if (!ok) return;
+    lista.splice(+b.dataset.remover, 1); salvar('Matéria removida.');
+  });
+  $('#nova-mat', el).addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = nomeMateria($('#nm-nome', el).value);
+    if (!n) { aviso('Escreva o nome da matéria.', 'erro'); $('#nm-nome', el).focus(); return; }
+    if (lista.length >= MAX_MATERIAS) { aviso(`Limite de ${MAX_MATERIAS} matérias.`, 'erro'); return; }
+    if (lista.some((x) => x.nome.toLowerCase() === n.toLowerCase())) { aviso('Essa matéria já existe.', 'erro'); return; }
+    lista.push({ nome: n, cor: CORES_MATERIA[lista.length % CORES_MATERIA.length], metaMin: Math.max(0, Math.min(720, Math.round(+$('#nm-meta', el).value || 0))) });
+    $('#nm-nome', el).value = '';
+    salvar(`${n} adicionada.`);
+  });
+
+  function renderProg() {
+    const p = C.progressoMaterias().filter((x) => x.metaMin > 0);
+    $('#prog-hoje', el).innerHTML = p.length ? `<ul class="lista-mat">${p.map((x) => `<li><div class="lm-topo"><span><i class="ponto" style="background:${x.cor}"></i>${esc(x.nome)}</span><b>${D.fmtDur(x.hoje, true)}<small> / ${D.fmtDur(x.metaMin, true)}</small>${x.hoje >= x.metaMin ? ' <span class="pilula verde">ok</span>' : ''}</b></div>
+      <div class="barra fina"><div class="barra-valor" style="background:${x.cor}" data-alvo="${Math.min(100, x.pctHoje)}"></div></div>
+      <small class="mini">Semana: ${D.fmtDur(x.semana, true)} de ${D.fmtDur(x.metaSem, true)}</small></li>`).join('')}</ul>`
+      : '<p class="mini">Defina uma meta (em minutos) para alguma matéria e o progresso de hoje aparece aqui.</p>';
+    animarProgresso($('#prog-hoje', el));
+  }
+  renderMaterias(); renderProg();
+
+  graficoSobDemanda($('#g-sem', el), () => {
+    const sem = C.historicoSemanas(12);
+    const c = cores(); const meta = C.metaSemana();
+    return {
+      tipo: 'bar', categorias: true, registros: sem.filter((s) => s.total).length, pontos: 12,
+      dados: { labels: sem.map((s) => D.fmtDataCurta(s.ini)), datasets: [
+        { type: 'bar', label: 'Estudado', data: sem.map((s) => +(s.total / 60).toFixed(2)), backgroundColor: sem.map((s) => hexAlpha(c.roxo, s.total >= meta ? 0.95 : 0.5)), borderRadius: 6, maxBarThickness: 30, order: 2 },
+        { type: 'line', label: 'Meta', data: sem.map(() => +(meta / 60).toFixed(2)), borderColor: c.texto, borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, order: 1 },
+      ] },
+      opcoes: { plugins: { legend: { display: false }, tooltip: { callbacks: { title: (it) => `Semana de ${D.fmtData(sem[it[0].dataIndex].ini)}`, label: (ctx) => (ctx.datasetIndex ? `Meta: ${D.fmtDur(meta)}` : `Estudado: ${D.fmtDur(sem[ctx.dataIndex].total)}`) } } }, scales: { y: { beginAtZero: true, ticks: { callback: (v) => v + 'h' } } } },
+      fallback: { colunas: ['Semana', 'Total'], linhas: sem.map((s) => [D.fmtData(s.ini), D.fmtDur(s.total)]) },
+    };
+  });
+
+  const num = $('.anel-num', el); if (num) contar(num, +num.dataset.n);
+  animarProgresso(el);
+}

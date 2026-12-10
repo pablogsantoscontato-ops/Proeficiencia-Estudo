@@ -1,0 +1,114 @@
+/* ==========================================================
+   Design tokens — Proficiency Study
+   Identidade premium de foco: vermelho carmim como marca, acento dourado,
+   neutros quentes e superfícies planas.
+   Os nomes --roxo/--roxo-2 foram mantidos por compatibilidade:
+   --roxo = cor de marca para fundos, --roxo-2 = marca para texto/ícones.
+   ========================================================== */
+@font-face {
+  font-family: "Inter";
+  src: url("../vendor/fonts/inter-latin-wght.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+
+:root {
+  /* Marca (tema escuro — padrão) */
+  --roxo: #E5484D;
+  --roxo-2: #FF8F92;
+  --azul: #F08C6A;
+  --ciano: #F2B544;
+  --acento: #F2B544;
+  --sobre-marca: #FFFFFF;
+  --grad: var(--roxo);
+  --grad-suave: rgba(229, 72, 77, .14);
+  --marca-10: rgba(229, 72, 77, .10);
+  --marca-20: rgba(229, 72, 77, .22);
+  --marca-35: rgba(255, 143, 146, .45);
+
+  /* Status em relação à meta */
+  --verde: #4CC38A;
+  --amarelo: #E5A93B;
+  --vermelho: #C2605A;
+
+  /* Superfícies */
+  --fundo: #0F0C0D;
+  --fundo-2: #141011;
+  --card: #191314;
+  --card-solido: #191314;
+  --card-2: #221A1B;
+  --borda: #2E2425;
+  --borda-2: #3D3132;
+  --grade: rgba(190, 160, 160, .13);
+  --texto: #F2ECEB;
+  --texto-2: #B8A9A8;
+  --texto-3: #7E6F6E;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .3);
+  --sombra-hover: 0 6px 18px -8px rgba(0, 0, 0, .6);
+  --sombra-flutuante: 0 12px 32px -12px rgba(0, 0, 0, .7);
+  --brilho-fundo: none;
+
+  /* Tipografia */
+  --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fonte-display: var(--fonte);
+  --fs-xs: .75rem;
+  --fs-sm: .8125rem;
+  --fs-md: .9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --fs-3xl: 2.25rem;
+
+  /* Espaçamentos */
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px; --e10: 40px;
+
+  /* Bordas */
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+
+  /* Layout */
+  --sidebar: 248px;
+  --topo-movel: 56px;
+  --barra-inf: 64px;
+  --seguro-inf: env(safe-area-inset-bottom, 0px);
+
+  /* Movimento */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-rapido: .15s;
+  --t: .25s;
+  --t-lento: .5s;
+
+  color-scheme: dark;
+}
+
+/* Tema claro */
+:root[data-tema="claro"] {
+  --roxo: #C8323A;
+  --roxo-2: #B02A32;
+  --azul: #D2683F;
+  --ciano: #B7841C;
+  --acento: #B7841C;
+  --grad-suave: rgba(200, 50, 58, .07);
+  --marca-10: rgba(200, 50, 58, .07);
+  --marca-20: rgba(200, 50, 58, .16);
+  --marca-35: rgba(200, 50, 58, .38);
+  --verde: #1F8F5B;
+  --amarelo: #B7791F;
+  --vermelho: #A9473F;
+  --fundo: #FAF6F5;
+  --fundo-2: #FFFFFF;
+  --card: #FFFFFF;
+  --card-solido: #FFFFFF;
+  --card-2: #F6EFEE;
+  --borda: #EBE0DE;
+  --borda-2: #DCCDCB;
+  --grade: rgba(30, 35, 45, .08);
+  --texto: #1E1516;
+  --texto-2: #5E5050;
+  --texto-3: #917F7E;
+  --sombra: 0 1px 2px rgba(20, 24, 33, .05);
+  --sombra-hover: 0 6px 16px -8px rgba(20, 24, 33, .18);
+  --sombra-flutuante: 0 12px 32px -12px rgba(20, 24, 33, .28);
+  color-scheme: light;
+}

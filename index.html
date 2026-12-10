@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0F0C0D">
+  <meta name="description" content="Proficiency Study — registre seu tempo de estudo por matéria e acompanhe metas, sequências, consistência e gráficos, com timer de foco e assistente local.">
+  <title>Proficiency Study</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <link rel="preload" href="vendor/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/paginas.css">
+  <script>
+    /* Aplica o tema antes de desenhar a página (evita "piscar"). */
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem('proficiency:prefs') || '{}');
+        var t = p.tema || 'escuro';
+        if (t === 'sistema') t = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
+        document.documentElement.setAttribute('data-tema', t);
+        if (p.animacoes === 'desligadas') document.documentElement.classList.add('sem-anim');
+      } catch (e) { /* segue com o padrão */ }
+    })();
+  </script>
+</head>
+<body>
+  <div id="carregando" class="carregando" aria-hidden="true">
+    <svg class="carregando-logo" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="15" fill="#B4232C"/>
+  <path d="M14 22c6-2.5 12-2.5 18 1v24c-6-3.5-12-3.5-18-1Z" fill="#FFFFFF"/>
+  <path d="M50 22c-6-2.5-12-2.5-18 1v24c6-3.5 12-3.5 18-1Z" fill="#FFE3E0"/>
+  <path class="logo-estrela" d="M47 8l1.6 3.9 3.9 1.6-3.9 1.6L47 19l-1.6-3.9-3.9-1.6 3.9-1.6Z" fill="#F5C04F"/>
+</svg>
+  </div>
+
+  <a class="pular" href="#conteudo" id="pular">Pular para o conteúdo</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
+    <a class="marca" href="#dashboard" aria-label="Proficiency Study — início">
+      <span class="marca-logo" id="logo-pc"></span>
+      <span class="marca-nome">Proficiency <b>Study</b></span>
+      <span class="versao">v1.0</span>
+    </a>
+    <nav id="nav-lateral" class="nav-lateral"></nav>
+    <div class="sidebar-rodape" id="sidebar-rodape"></div>
+  </aside>
+
+  <header class="topo-movel">
+    <a class="marca-compacta" href="#dashboard" aria-label="Proficiency Study — início" id="logo-movel"></a>
+    <span class="topo-titulo" id="titulo-movel">Dashboard</span>
+    <button class="btn-tema btn-tema-icone" id="tema-movel" type="button" aria-label="Alternar tema claro/escuro"></button>
+  </header>
+
+  <div class="principal">
+    <header class="topo-pc">
+      <div class="trilha"><span class="trilha-app">Proficiency Study</span><span class="trilha-sep">/</span><span id="titulo-pc">Dashboard</span></div>
+      <div class="topo-acoes">
+        <span class="atalho-dica" title="Atalhos de teclado"><kbd>N</kbd> novo registro <kbd>/</kbd> pesquisar</span>
+        <button class="btn-tema" id="tema-pc" type="button" aria-label="Alternar tema claro/escuro"></button>
+      </div>
+    </header>
+    <main id="conteudo" class="conteudo" tabindex="-1"></main>
+  </div>
+
+  <nav class="barra-inferior" id="barra-inferior" aria-label="Navegação rápida"></nav>
+  <div class="folha-fundo" id="folha-fundo" hidden></div>
+  <div class="folha-mais" id="folha-mais" role="dialog" aria-modal="true" aria-label="Mais páginas" hidden></div>
+
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+  <div id="mascote-raiz"></div>
+
+  <noscript><p style="padding:24px;color:#fff">O Proficiency Study precisa de JavaScript ativado para funcionar.</p></noscript>
+  <script src="vendor/chart.umd.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
