@@ -94,8 +94,8 @@ export const AJUDA = [
   { id: 'metas', cat: 'metas', t: 'Como configurar metas e matérias', intro: 'As metas personalizam todos os cálculos: anel, sequências, calendário e a Lumi.',
     passos: [
       'Meta geral: horas e minutos por dia e quantos dias por semana você pretende estudar (a meta semanal é a multiplicação).',
-      'Matérias: mude o nome, a cor (toque na bolinha) e a meta diária em minutos. Coloque 0 se não quiser meta.',
-      'Adicione matérias no formulário "Nova matéria". Remover uma matéria não apaga as sessões dela.',
+      'Matérias: clique no nome para renomear, no quadrado colorido para trocar a cor e use − / + para a meta diária (de 5 em 5 minutos). Coloque 0 se não quiser meta.',
+      'Adicione matérias em "Adicionar matéria" ou toque numa das sugestões. Remover uma matéria não apaga as sessões dela.',
       'O cartão "Matérias hoje" mostra o progresso de cada meta; o gráfico mostra as últimas 12 semanas.',
     ],
     exemplo: 'Meta geral 2h por dia, 5 dias por semana (10h na semana). Inglês 30 min, Tecnologia 45 min.',

@@ -1,0 +1,129 @@
+/* ==========================================================
+   Acabamento — camada final de refinamento.
+   Objetivo: visual mais sóbrio e "feito à mão": uma única família
+   tipográfica (Inter) com escala e espaçamento cuidadosos, menos
+   selos/pílulas, sombras discretas e conteúdo com cara de manual.
+   ========================================================== */
+
+:root {
+  --fonte-serifa: var(--fonte);
+  --tracking-titulo: -.028em;
+}
+
+/* ---------- Tipografia ---------- */
+body {
+  font-feature-settings: "cv11" 1, "ss01" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  line-height: 1.55;
+}
+h1, h2, h3, h4 { font-family: var(--fonte); text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+
+.cab-pagina h1, h1 {
+  font-family: var(--fonte); font-weight: 700; letter-spacing: var(--tracking-titulo);
+  font-size: clamp(1.65rem, 1.25rem + 1.5vw, 2.3rem); line-height: 1.08;
+}
+.cab-pagina { padding-bottom: var(--e5); margin-bottom: var(--e6); }
+.cab-pagina::after { width: 32px; height: 3px; border-radius: 3px; }
+.cab-pagina .sub { font-size: 1rem; line-height: 1.6; color: var(--texto-2); max-width: 62ch; margin-top: 10px; }
+.cab-pagina .sub a { color: var(--texto); text-decoration: underline; text-decoration-color: var(--roxo); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+
+.modal h2, .bv h2 { font-family: var(--fonte); font-weight: 700; letter-spacing: -.02em; }
+.marca-nome { font-family: var(--fonte); font-weight: 700; letter-spacing: -.02em; font-size: 1.08rem; }
+
+.topo-titulo { font-family: var(--fonte); font-weight: 700; letter-spacing: -.015em; font-size: 1.02rem; }
+
+.card-cab h2, .folha-cab h2 { font-size: .7rem; letter-spacing: .12em; font-weight: 650; color: var(--texto-3); }
+.card-cab h2 .ico { color: var(--texto-3); }
+
+/* ---------- Superfícies ---------- */
+.card { border-radius: var(--r-lg); }
+.card::before { display: none; }
+.btn-primario { background: var(--roxo); box-shadow: 0 1px 0 rgba(255, 255, 255, .14) inset, 0 1px 2px rgba(0, 0, 0, .12); }
+.btn-primario:hover:not(:disabled) { background: color-mix(in srgb, var(--roxo) 90%, #000); }
+.btn-sec { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+.pilula { border-radius: var(--r-sm); font-weight: 600; letter-spacing: .01em; }
+
+/* ---------- Pesquisa (Ajuda / FAQ / Técnicas) ---------- */
+.busca-input { height: 50px; border-radius: var(--r-lg); font-size: .98rem; background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.busca-atalho { font: 600 .72rem/1 var(--fonte); padding: 4px 7px; border-radius: 4px; border: 1px solid var(--borda-2); color: var(--texto-3); background: var(--card-2); }
+.busca-chips .chip { min-height: 32px; font-size: .82rem; border-radius: var(--r); background: transparent; }
+.busca-chips .chip.ativo, .busca-chips .chip[aria-pressed="true"] { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
+.busca-info { font-size: .8rem; color: var(--texto-3); }
+
+/* ---------- Sanfona com cara de manual ---------- */
+.sanfona { gap: 0; border: 1px solid var(--borda); border-radius: var(--r-lg); background: var(--card); overflow: hidden; }
+.sf-item { border: 0; border-radius: 0; background: none; border-top: 1px solid var(--borda); position: relative; }
+.sf-item:first-child { border-top: 0; }
+.sf-item.aberto { box-shadow: none; background: color-mix(in srgb, var(--card-2) 35%, var(--card)); }
+.sf-item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--roxo); transform: scaleY(0); transform-origin: top; transition: transform var(--t) var(--ease); }
+.sf-item.aberto::before { transform: scaleY(1); }
+.sf-cab { padding: 18px 22px; min-height: 62px; gap: 16px; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
+.sf-cab:hover .sf-tit { color: var(--roxo-2); }
+.sf-tit { transition: color var(--t-rapido); }
+.sf-cab .sf-cat {
+  margin-left: auto; padding: 0; border: 0; background: none; border-radius: 0;
+  font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); white-space: nowrap;
+}
+.sf-cab .ico-seta { width: 30px; height: 30px; padding: 7px; border-radius: 50%; border: 1px solid var(--borda); box-sizing: border-box; }
+.sf-item.aberto .ico-seta { border-color: var(--roxo); background: var(--roxo); color: #fff; }
+.sf-texto { padding: 0 22px 24px; font-size: .95rem; line-height: 1.65; color: var(--texto-2); max-width: 78ch; }
+.sf-texto > p:first-child { margin-top: 0; color: var(--texto); }
+
+/* passos numerados */
+.sf-texto ol { list-style: none; counter-reset: passo; padding: 0; margin: 16px 0 4px; display: flex; flex-direction: column; gap: 10px; }
+.sf-texto ol li { counter-increment: passo; position: relative; padding-left: 38px; margin: 0; min-height: 24px; }
+.sf-texto ol li::before {
+  content: counter(passo); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--roxo-2); background: var(--marca-10); border: 1px solid var(--marca-20);
+}
+
+/* tabela de campos */
+.aj-sub { margin: 24px 0 8px; font-size: .68rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-3); }
+.aj-campos { grid-template-columns: minmax(150px, max-content) 1fr; gap: 0; border-top: 1px solid var(--borda); font-size: .9rem; }
+.aj-campos dt, .aj-campos dd { padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.aj-campos dt { padding-right: 24px; font-weight: 600; color: var(--texto); }
+.aj-campos dd { color: var(--texto-2); }
+@media (max-width: 560px) {
+  .aj-campos { grid-template-columns: 1fr; }
+  .aj-campos dt { padding-bottom: 2px; border-bottom: 0; }
+  .aj-campos dd { padding-top: 0; margin: 0; }
+}
+.aj-exemplo {
+  margin: 20px 0 0; padding: 14px 16px; border: 1px solid var(--borda); border-left: 0; border-radius: var(--r);
+  background: var(--fundo-2); font-size: .9rem; position: relative; padding-left: 20px;
+}
+.aj-exemplo::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--acento, var(--roxo)); }
+.aj-exemplo b { display: block; margin-bottom: 2px; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-3); }
+.aj-link { margin-top: 18px; display: inline-flex; gap: 6px; }
+.aj-link::after { content: "→"; transition: transform var(--t-rapido); }
+.aj-link:hover::after { transform: translateX(3px); }
+
+/* ---------- Técnicas ---------- */
+.lista-dicas { border-radius: var(--r-lg); }
+.dica-item { padding: 22px 24px; }
+.dica-num { font-size: .78rem; font-weight: 700; color: var(--texto-3); }
+.dica-cat { font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; }
+.dica-item h3 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.01em; }
+.dica-desc { font-size: .93rem; line-height: 1.6; }
+.btn-tentar { border-radius: var(--r); }
+
+/* ---------- Formulários ---------- */
+.campo label { font-weight: 600; font-size: .84rem; letter-spacing: -.003em; }
+.campo input, .campo select, .campo textarea, select, textarea { border-radius: var(--r); }
+
+@media (max-width: 640px) {
+  .sf-cab { padding: 16px; }
+  .sf-cab .sf-cat { display: none; }
+  .sf-texto { padding: 0 16px 20px; }
+  .dica-item { padding: 18px 16px; }
+}
+.marca-nome b { font-style: normal; font-weight: 500; opacity: .78; }
+
+/* menu escuro: item ativo discreto (fundo sutil + ícone vermelho) */
+:root:not([data-tema="claro"]) .sidebar .nav-item.ativo {
+  background: rgba(255, 255, 255, .075); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+:root:not([data-tema="claro"]) .sidebar .nav-item.ativo .ico { color: var(--roxo-2); }
