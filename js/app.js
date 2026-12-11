@@ -90,12 +90,14 @@ function alternarTema() {
 
 /* ---------- Conta: rodapé da sidebar e botão do topo ---------- */
 const FRASE_STATUS = { salvo: 'Salvo na sua conta', salvando: 'Salvando na conta…', conectando: 'Conectando…', offline: 'Sem internet: envia depois', erro: 'Vai tentar salvar de novo' };
+/* Só troca o HTML se ficou diferente: redesenhar igual faz o topo e o menu piscarem. */
+function trocarHTML(el, html) { if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
 function rodapeSidebar() {
   const p = prefs(); const s = N.getEstadoNuvem();
   const nome = p.nome || (s.usuario ? (s.usuario.email || '').split('@')[0] : '');
   const sub = s.usuario ? (s.pendentes && s.status === 'salvo' ? FRASE_STATUS.salvando : FRASE_STATUS[s.status] || FRASE_STATUS.salvo) : 'Entre para salvar na conta';
-  $('#sidebar-rodape').innerHTML = `<a class="rodape-user" href="#conta"><span class="avatar">${nome ? esc(nome[0].toUpperCase()) : icone('usuario')}</span>
-    <div><b>${nome ? esc(nome) : 'Visitante'}</b><small>${esc(sub)}</small></div></a>`;
+  trocarHTML($('#sidebar-rodape'), `<a class="rodape-user" href="#conta"><span class="avatar">${nome ? esc(nome[0].toUpperCase()) : icone('usuario')}</span>
+    <div><b>${nome ? esc(nome) : 'Visitante'}</b><small>${esc(sub)}</small></div></a>`);
 }
 function botaoConta() {
   const s = N.getEstadoNuvem(); const p = prefs();
@@ -104,9 +106,10 @@ function botaoConta() {
   const rot = s.usuario ? `Minha conta: ${FRASE_STATUS[s.status] || FRASE_STATUS.salvo}` : 'Entrar ou criar conta (opcional)';
   for (const id of ['#conta-pc', '#conta-movel']) {
     const b = $(id); if (!b) continue;
-    b.setAttribute('aria-label', rot); b.title = rot; b.dataset.st = st;
-    b.innerHTML = s.usuario ? `<span class="conta-ini">${inicial}</span>${id === '#conta-pc' ? '<span>Minha conta</span>' : ''}<i class="conta-ponto" aria-hidden="true"></i>`
-      : `${icone('usuario')}<span>Entrar</span>`;
+    if (b.getAttribute('aria-label') !== rot) { b.setAttribute('aria-label', rot); b.title = rot; }
+    if (b.dataset.st !== st) b.dataset.st = st;
+    trocarHTML(b, s.usuario ? `<span class="conta-ini">${inicial}</span>${id === '#conta-pc' ? '<span>Minha conta</span>' : ''}<i class="conta-ponto" aria-hidden="true"></i>`
+      : `${icone('usuario')}<span>Entrar</span>`);
   }
 }
 

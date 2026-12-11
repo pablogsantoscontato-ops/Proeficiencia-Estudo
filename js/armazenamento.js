@@ -50,6 +50,7 @@ let cacheRegistros = null;
 function ler(chave, padrao) {
   try { const v = localStorage.getItem(PREFIXO + chave); return v ? JSON.parse(v) : padrao; } catch { return padrao; }
 }
+const gravarLocal = (chave, valor) => gravar(chave, valor);
 function gravar(chave, valor) {
   try {
     const txt = JSON.stringify(valor);
@@ -81,9 +82,16 @@ export function valorParaConta(k) {
 }
 /** Aplica ajustes vindos da conta. Com {juntar}, listas (matérias, provas) são somadas às deste aparelho.
     Retorna as chaves que mudaram ao juntar (precisam voltar para a conta). */
+/** Texto do valor com as chaves em ordem (para comparar sem se importar com a ordem). */
+function canonico(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonico).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canonico(v[k])).join(',') + '}';
+  return JSON.stringify(v ?? null);
+}
 export function aplicarAjustesDaConta(recebidos, { juntar = false } = {}) {
   const juntadas = [];
-  const antes = CHAVES_CONTA.map((k) => lerBruto(k)).join('\u0000');
+  const antes = Object.fromEntries(CHAVES_CONTA.map((k) => [k, canonico(ler(k, null))]));
+  const gravar = (k, v) => (canonico(v) === antes[k] ? true : gravarLocal(k, v)); // igual (mesmo em outra ordem): não mexe
   emSilencio(() => {
     for (const [k, valor] of Object.entries(recebidos)) {
       if (!CHAVES_CONTA.includes(k)) continue;
@@ -113,7 +121,7 @@ export function aplicarAjustesDaConta(recebidos, { juntar = false } = {}) {
     }
   });
   // Só redesenha a página se veio algo diferente do que já estava neste aparelho.
-  if (CHAVES_CONTA.map((k) => lerBruto(k)).join('\u0000') !== antes) notificar('tudo');
+  if (CHAVES_CONTA.some((k) => canonico(ler(k, null)) !== antes[k])) notificar('tudo');
   return juntadas;
 }
 /** Aplica sessões vindas da conta (novas, editadas e apagadas). */

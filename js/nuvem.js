@@ -30,7 +30,13 @@ const assinantes = new Set();
 export const getEstadoNuvem = () => estado;
 export const logado = () => !!estado.usuario;
 export function assinarNuvem(fn) { assinantes.add(fn); return () => assinantes.delete(fn); }
-function mudar(parcial) { Object.assign(estado, parcial); [...assinantes].forEach((fn) => { try { fn(estado); } catch (e) { console.error(e); } }); }
+const mesmo = (a, b) => a === b || (a && b && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+function mudar(parcial) {
+  // Só avisa a tela se algo mudou de verdade (evita redesenhar e piscar à toa).
+  const mudou = Object.keys(parcial).filter((k) => !mesmo(estado[k], parcial[k]));
+  if (!mudou.length) return;
+  Object.assign(estado, parcial);
+  [...assinantes].forEach((fn) => { try { fn(estado); } catch (e) { console.error(e); } }); }
 
 /* ---------- Pendências (o que ainda não chegou na conta) ---------- */
 let pend = lerJ(K.pend, null) || { s: {}, d: {}, a: {} };
@@ -246,7 +252,8 @@ export function sincronizar(opcoes = {}) {
   if (sincronizando) return sincronizando;
   sincronizando = (async () => {
     try {
-      mudar({ status: 'salvando' });
+      // Conferência de fundo (voltar para a aba, a cada 3 min): silenciosa. "Salvando…" só quando há algo a enviar.
+      if (contarPend() || opcoes.primeiraVez || estado.status !== 'salvo') mudar({ status: 'salvando' });
       await puxar(opcoes);
       await empurrar();
       await carregarPerfil();
@@ -323,7 +330,7 @@ async function puxar({ primeiraVez = false } = {}) {
     const u = linhas[linhas.length - 1];
     chave = [u.atualizado_em, u.id];
     if (!cur || u.atualizado_em > cur.t) cur = { t: u.atualizado_em };
-    mudar({ progresso: { tipo: 'baixando', feitos: lidas } });
+    if (lidas >= PAGINA) mudar({ progresso: { tipo: 'baixando', feitos: lidas } }); // só contas grandes mostram andamento
     if (linhas.length < PAGINA) break;
   }
   if (primeiraVez) {
@@ -362,7 +369,7 @@ async function empurrar() {
       if (linhas.length) falhou(await c.from('sessoes').upsert(linhas, { onConflict: 'user_id,id' }));
       ids.forEach((id, i) => { if (pend.s[id] === snap[i]) delete pend.s[id]; });
       salvarPend(); feitos += ids.length;
-      mudar({ progresso: { tipo: 'enviando', feitos, total } });
+      if (total > LOTE) mudar({ progresso: { tipo: 'enviando', feitos, total } });
     }
     // Sessões apagadas (marcadas como apagadas, para os outros aparelhos também apagarem)
     for (;;) {
@@ -397,8 +404,9 @@ export function proximaMudancaPerfil() {
   return Number.isFinite(t) && t + DIA_MS > Date.now() ? new Date(t + DIA_MS) : null;
 }
 function aplicarPerfil(p) {
-  estado.perfil = p; gravarJ(K.perfil, p);
   if (p?.ensino && A.prefs().ensino !== p.ensino) A.salvarPrefs({ ensino: p.ensino }); // o perfil manda
+  if (mesmo(estado.perfil, p) && lerJ(K.perfil, null)) return; // nada mudou
+  gravarJ(K.perfil, p);
   mudar({ perfil: p });
 }
 const CAMPOS_PERFIL = 'idade,ensino,alterado_em,criado_em';

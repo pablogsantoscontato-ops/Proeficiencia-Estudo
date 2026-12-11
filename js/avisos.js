@@ -99,7 +99,7 @@ export function verificarLembretes() {
   }
   // Limpa marcas de provas que já passaram, para a lista não crescer para sempre.
   for (const [k, d] of Object.entries(enviados)) if (typeof d !== 'string' || d < hoje) delete enviados[k];
-  try { localStorage.setItem(CH_ENVIADOS, JSON.stringify(enviados)); } catch { /* sem espaço: tenta de novo depois */ }
+  try { const t = JSON.stringify(enviados); if (localStorage.getItem(CH_ENVIADOS) !== t) localStorage.setItem(CH_ENVIADOS, t); } catch { /* sem espaço: tenta de novo depois */ }
   if (!novos.length) return [];
   novos.sort((a, b) => a.quando - b.quando);
   const textos = novos.map(({ pv, quando }) => textoLembrete(pv, quando));
