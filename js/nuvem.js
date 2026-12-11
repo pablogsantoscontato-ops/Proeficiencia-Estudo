@@ -71,8 +71,9 @@ const enderecoSite = () => location.origin + location.pathname;
 /** Chamado ao abrir o site. Só carrega a biblioteca se a pessoa já usa conta (ou está voltando do login). */
 export async function iniciarNuvem() {
   A.aoGravarLocal(aoGravarLocal);
-  window.addEventListener('online', () => sincronizar());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
+  window.addEventListener('online', () => { falhas = 0; sincronizar(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); else aoSair(); });
+  window.addEventListener('pagehide', aoSair);
   setInterval(() => { if (document.visibilityState === 'visible') sincronizar(); }, 3 * 60000);
   mudar({ pendentes: contarPend() });
   if (!temSessaoGuardada() && !voltandoDoLogin()) return;
@@ -173,6 +174,7 @@ export async function apagarDadosDaConta() {
 }
 async function limparAparelho() {
   const espera = A.limparAparelho();
+  clearTimeout(tEnviar); clearTimeout(tTentar); falhas = 0;
   [K.dono, K.pend, K.curS, K.curA, K.ultima, K.perfil].forEach(tirar);
   pend = { s: {}, d: {}, a: {} };
   mudar({ perfil: null, usuario: null, status: 'visitante', pendentes: 0, ultima: null, progresso: null });
@@ -180,8 +182,10 @@ async function limparAparelho() {
 }
 async function saiuDeFora() { await limparAparelho(); location.reload(); } // conta encerrada em outro lugar
 
-/* ---------- Mudanças feitas neste aparelho ---------- */
-let tEnviar = 0;
+/* ---------- Mudanças feitas neste aparelho: vão sozinhas para a conta ---------- */
+const ESPERA_MS = 400;                               // junta cliques seguidos num envio só
+const NOVAS_TENTATIVAS = [3, 10, 30, 60, 120];       // segundos entre tentativas, se falhar
+let tEnviar = 0, tTentar = 0, falhas = 0;
 function aoGravarLocal(info) {
   if (info.tipo === 'sessoes') marcarSessoes(info.mudou, info.tirou);
   else if (info.tipo === 'ajuste') pend.a[info.chave] = ++versao;
@@ -189,8 +193,32 @@ function aoGravarLocal(info) {
   salvarPend();
   if (!estado.usuario) return; // visitante: fica neste aparelho até entrar numa conta
   clearTimeout(tEnviar);
-  tEnviar = setTimeout(() => empurrar().catch(() => {}), 800);
+  tEnviar = setTimeout(enviarAgora, ESPERA_MS);
 }
+/** Envia o que está pendente. Se cair a internet, tenta de novo sozinho (3 s, 10 s, 30 s…). */
+async function enviarAgora() {
+  clearTimeout(tEnviar); clearTimeout(tTentar);
+  if (!estado.usuario || !contarPend()) return;
+  if (sincronizando) { await sincronizando; if (!contarPend()) return; }
+  mudar({ status: 'salvando' });
+  try {
+    // repete enquanto chegarem mudanças novas durante o envio
+    for (let i = 0; i < 5 && contarPend(); i++) await empurrar();
+    falhas = 0;
+    const agora = new Date().toISOString();
+    gravarJ(K.ultima, agora);
+    mudar({ status: contarPend() ? 'salvando' : 'salvo', ultima: agora, erro: '', progresso: null });
+    if (contarPend()) tEnviar = setTimeout(enviarAgora, ESPERA_MS);
+  } catch (e) {
+    console.warn('Envio para a conta', e);
+    const semRede = !navigator.onLine || /failed to fetch|network|load failed|fetch/i.test(String(e?.message || e));
+    mudar({ status: semRede ? 'offline' : 'erro', erro: traduzirErro(e), progresso: null });
+    const s = NOVAS_TENTATIVAS[Math.min(falhas++, NOVAS_TENTATIVAS.length - 1)];
+    tTentar = setTimeout(enviarAgora, s * 1000);
+  }
+}
+/* Fechando ou trocando de aba: envia na hora o que faltar (sem esperar os 0,4 s). */
+function aoSair() { if (estado.usuario && contarPend()) enviarAgora(); }
 
 /* ---------- Ao entrar ---------- */
 async function entrou(usuario) {
@@ -229,7 +257,10 @@ export function sincronizar(opcoes = {}) {
       console.warn('Sincronização', e);
       const semRede = !navigator.onLine || /failed to fetch|network|load failed|fetch/i.test(String(e?.message || e));
       mudar({ status: semRede ? 'offline' : 'erro', erro: traduzirErro(e), progresso: null });
-    } finally { sincronizando = null; }
+    } finally {
+      sincronizando = null;
+      if (estado.usuario && contarPend() && estado.status === 'salvo') { clearTimeout(tEnviar); tEnviar = setTimeout(enviarAgora, ESPERA_MS); }
+    }
   })();
   return sincronizando;
 }
@@ -422,4 +453,4 @@ export function deveLembrarConta() {
 export const adiarLembreteConta = () => A.salvarPrefs({ contaLembradaEm: new Date().toISOString() });
 
 /* Usado só nos testes automáticos (simula o servidor sem criar contas de verdade). */
-export const _teste = { usarCliente(c) { cliente = c; carregando = Promise.resolve(c); }, entrou: (u) => entrou(u) };
+export const _teste = { usarCliente(c) { cliente = c; carregando = Promise.resolve(c); }, entrou: (u) => entrou(u), aoSair: () => aoSair() };
