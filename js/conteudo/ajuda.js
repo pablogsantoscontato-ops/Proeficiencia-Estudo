@@ -93,11 +93,11 @@ export const AJUDA = [
   { id: 'provas', cat: 'estatisticas', t: 'Provas, lembretes, notas e ADO (faculdade)', intro: 'Marque provas no Calendário. Quem faz faculdade pode ligar notas por semestre, peso e ADOs.',
     passos: [
       'Toque em "Marcar prova" no Calendário. Só o dia é necessário; matéria, horário, nome e o que vai cair são opcionais.',
-      'O site manda uma mensagem no dia anterior e no dia da prova, com um som suave. Em Configurações você liga ou desliga o lembrete e o som, e pode permitir os avisos do aparelho para recebê-los com o site em segundo plano.',
+      'O site manda uma mensagem antes da prova e no dia, com um som suave. Em Configurações você escolhe com quanto tempo avisar (1 dia antes é o padrão; também 3, 7 ou outro número de dias), o volume do aviso e do timer, e pode permitir os avisos do aparelho para recebê-los com o site em segundo plano.',
       'Faz faculdade? Em Configurações, em "Onde você estuda?", escolha "Faculdade ou universidade". Aparece a página Provas e notas no menu.',
       'Na faculdade, cada prova pode ter tipo (P1, P2, Exame final…), nota e peso, todos opcionais. Quando sair o resultado, toque em "Lançar nota".',
-      'ADO é a atividade extra que dá pontos a mais (normalmente 4 por semestre). Marque com "Marcar ADO", toque em "Marcar entregue" quando entregar e lance os pontos ganhos: eles somam na média da matéria.',
-      'A mesma prova não pode ser marcada duas vezes no mesmo dia: para mudar algo, use o botão Editar dela.',
+      'ADO é a atividade extra do semestre (normalmente 4). Marque com "Marcar ADO" e toque em "Marcar entregue" quando entregar. Os pontos são opcionais: se na sua faculdade a ADO vale ponto, ligue "Contar na média" em Ajustes e lance os pontos quando o professor divulgar (pode ser só no fim do semestre).',
+      'Nada fica repetido: a mesma prova não pode ser marcada duas vezes no mesmo dia, e uma sessão com todos os campos iguais a outra não é salva. Para mudar algo, use o botão Editar.',
     ],
     campos: [['Peso', 'Quanto a prova conta na média. Ex.: P1 peso 1 e P2 peso 2 — a P2 vale o dobro. Sem peso, todas contam igual.'], ['Vale quanto', 'A nota máxima da prova (10, 100, 30…). O site converte tudo para 0 a 10 na média.'], ['Lembretes', 'Funcionam enquanto o site estiver aberto em alguma aba do navegador (o site não tem servidor).']] },
 

@@ -2,7 +2,7 @@
    Só aparece no menu para quem escolheu "Faculdade / universidade" em Configurações.
    Marcar e editar usam o mesmo formulário do Calendário (componentes/formProva.js). */
 import * as D from '../datas.js';
-import { provas, excluirProva, lancarNota, marcarFeita, nomeProva, corMateria, prefs, salvarPrefs, semestreDe, semestre, mesesSemestre, mediaProvas, pontosADO, ehADO, ehFaculdade, lerNumero } from '../armazenamento.js';
+import { provas, excluirProva, lancarNota, marcarFeita, nomeProva, corMateria, prefs, salvarPrefs, semestreDe, semestre, mesesSemestre, mediaProvas, pontosADO, usaPontosADO, ehADO, ehFaculdade, lerNumero } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, esc, aviso, confirmar, botaoAjuda, vazio } from '../ui.js';
 import { htmlFormProva, ligarFormProva, quandoProva, numBR, textoNota } from '../componentes/formProva.js';
@@ -56,10 +56,14 @@ export function montar(el, params = {}) {
     <div class="linha-campos pn-ajustes-campos">
       <div class="campo"><label for="pn-media">Média para passar</label><input id="pn-media" inputmode="decimal" autocomplete="off"></div>
       <div class="campo"><label for="pn-ados">ADOs por semestre</label><input id="pn-ados" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <div class="alternar pn-ado-pontos"><div><b>As ADOs dão pontos na média?</b><small>Ligue se na sua faculdade a ADO vale ponto extra. Se o professor só lança no fim do semestre, pode deixar desligado e ligar depois — nada se perde.</small></div>
+      <div class="segmentos" id="pn-ado-pontos"><button type="button" data-v="nao">Não usar</button><button type="button" data-v="sim">Contar na média</button></div></div>
+    <div class="linha-campos pn-ajustes-campos">
       <div class="campo"><label for="pn-s1">1º semestre começa em</label><select id="pn-s1">${MESES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></div>
       <div class="campo"><label for="pn-s2">2º semestre começa em</label><select id="pn-s2">${MESES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></div>
     </div>
-    <p class="mini">As notas são convertidas para 0 a 10 na média, mesmo que a prova valha 100 ou 30. A média de cada matéria é ponderada pelo peso; os pontos das ADOs somam no fim (até 10). Não faz faculdade? Desligue em <a href="#config">Configurações</a>.</p>
+    <p class="mini">As notas são convertidas para 0 a 10 na média, mesmo que a prova valha 100 ou 30. A média de cada matéria é ponderada pelo peso; se você ligar os pontos de ADO, eles somam no fim (até 10). Não faz faculdade? Desligue em <a href="#config">Configurações</a>.</p>
   </details>`;
 
   const alvo = () => { const v = +prefs().mediaAprovacao; return v >= 0 && v <= 10 ? v : 6; };
@@ -107,9 +111,9 @@ export function montar(el, params = {}) {
   function linhaADO(p) {
     const atrasada = !p.feita && p.data < D.hojeISO();
     return `<li class="pn-item${p.feita ? ' ado-feita' : ''}" data-pv="${p.id}">${dia(p)}
-      <span class="pn-info"><b>${esc(p.titulo || (p.materia ? `ADO de ${p.materia}` : 'ADO'))}</b><small>${p.feita ? 'entregue' : atrasada ? 'prazo passou' : 'entregar ' + quandoProva(p.data)}${p.nota != null ? ' · +' + numBR(p.nota) + ' ponto' + (p.nota === 1 ? '' : 's') : ''}</small></span>
+      <span class="pn-info"><b>${esc(p.titulo || (p.materia ? `ADO de ${p.materia}` : 'ADO'))}</b><small>${p.feita ? 'entregue' : atrasada ? 'prazo passou' : 'entregar ' + quandoProva(p.data)}${p.nota != null && usaPontosADO() ? ' · +' + numBR(p.nota) + ' ponto' + (p.nota === 1 ? '' : 's') : ''}</small></span>
       <button type="button" class="pn-nota ${p.feita ? 'tem' : atrasada ? 'falta' : ''}" data-feita="${p.id}" aria-pressed="${p.feita}">${p.feita ? '✓ Entregue' : 'Marcar entregue'}</button>
-      <button type="button" class="link-btn" data-nota="${p.id}">${p.nota != null ? 'Mudar pontos' : 'Lançar pontos'}</button>
+      ${usaPontosADO() ? `<button type="button" class="link-btn" data-nota="${p.id}">${p.nota != null ? 'Mudar pontos' : 'Lançar pontos'}</button>` : ''}
       ${acoes(p)}${campoNota(p)}</li>`;
   }
 
@@ -120,7 +124,7 @@ export function montar(el, params = {}) {
     const pct = meta ? Math.min(100, Math.round((feitas / meta) * 100)) : 0;
     return `<section class="card entra pn-ado">
       <div class="card-cab"><h2>${icone('brilho')} ADOs do semestre</h2><span class="pilula ${meta && feitas >= meta ? 'verde' : ''}">${feitas} de ${meta} entregues</span></div>
-      <p class="mini">Atividades extras que dão pontos a mais. ${meta ? `Faltam <b>${Math.max(0, meta - feitas)}</b>.` : ''}${pts ? ` Pontos extras até agora: <b>+${numBR(pts)}</b>.` : ''}</p>
+      <p class="mini">Atividades extras do semestre. ${meta ? `Faltam <b>${Math.max(0, meta - feitas)}</b>.` : ''}${pts ? ` Pontos extras até agora: <b>+${numBR(pts)}</b>.` : ''}${usaPontosADO() ? '' : ' Os pontos de ADO não entram na média (<button type="button" class="link-btn" data-abrir-ajustes>mudar</button>).'}</p>
       ${meta ? `<div class="barra pn-barra-ado" role="progressbar" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${feitas}" aria-label="ADOs entregues"><div class="barra-valor" style="width:${pct}%"></div></div>` : ''}
       ${ados.length ? `<ul class="pn-lista">${ados.map(linhaADO).join('')}</ul>` : ''}
       <button type="button" class="btn btn-sec btn-bloco" data-nova-ado>${icone('plus')} Marcar ADO</button></section>`;
@@ -194,6 +198,7 @@ export function montar(el, params = {}) {
   corpo.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.closest('[data-nova]')) { form = {}; desenharForm(); return; }
+    if (t.closest('[data-abrir-ajustes]')) { const a = $('#pn-ajustes', el); a.open = true; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (t.closest('[data-nova-ado]')) { form = { tipo: 'ADO' }; desenharForm(); return; }
     const ed = t.closest('[data-editar]'); if (ed) { form = { id: ed.dataset.editar }; desenharForm(); return; }
     const fe = t.closest('[data-feita]');
@@ -225,6 +230,15 @@ export function montar(el, params = {}) {
   const inMedia = $('#pn-media', el), inAdos = $('#pn-ados', el), s1 = $('#pn-s1', el), s2 = $('#pn-s2', el);
   const mostrarAjustes = () => { const { s1: a, s2: b } = mesesSemestre(); s1.value = a; s2.value = b; inMedia.value = numBR(alvo(), 1); inAdos.value = metaADO(); };
   mostrarAjustes();
+  const segPontos = $('#pn-ado-pontos', el);
+  const marcarPontos = () => segPontos.querySelectorAll('[data-v]').forEach((b) => { const on = (b.dataset.v === 'sim') === usaPontosADO(); b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', on); });
+  marcarPontos();
+  segPontos.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    salvarPrefs({ adoPontos: b.dataset.v === 'sim' }); marcarPontos();
+    aviso(b.dataset.v === 'sim' ? 'Pontos de ADO ligados: agora dá para lançar os pontos e eles somam na média.' : 'Pontos de ADO desligados: não entram na média (os já lançados ficam guardados).');
+    render();
+  });
   inMedia.addEventListener('change', () => {
     const v = lerNumero(inMedia.value);
     if (v === null || Number.isNaN(v) || v < 0 || v > 10) { aviso('A média para passar deve ser de 0 a 10 (ex.: 6 ou 7).', 'erro'); mostrarAjustes(); return; }

@@ -3,7 +3,7 @@
    Faculdade (escolhida em Configurações): também tipo (P1, P2, ADO, Exame…), nota, peso e "entregue".
    Nenhum campo é obrigatório além do dia. */
 import * as D from '../datas.js';
-import { materias, provas, salvarProva, nomeProva, ehFaculdade, TIPOS_PROVA, LIMITE_MATERIA, LIMITE_PROVA_TXT } from '../armazenamento.js';
+import { materias, provas, salvarProva, nomeProva, ehFaculdade, usaPontosADO, TIPOS_PROVA, LIMITE_MATERIA, LIMITE_PROVA_TXT } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, $$, esc } from '../ui.js';
 
@@ -33,8 +33,8 @@ export function htmlFormProva({ prova = null, data = D.hojeISO(), tipo: tipoInic
     <div class="campo"><label for="pv-tipo">Tipo ${opc}</label><input id="pv-tipo" list="pv-tipos" maxlength="30" autocomplete="off" placeholder="ex.: P1, ADO, Exame final" value="${esc(tipo)}"><datalist id="pv-tipos">${TIPOS_PROVA.map((t) => `<option value="${esc(t)}">`).join('')}</datalist></div>
     <div class="chips-escolha" id="pv-chips-tipo">${TIPOS_PROVA.map((t) => `<button type="button" data-pv-tipo="${esc(t)}" aria-pressed="${tipo === t}">${esc(t)}</button>`).join('')}</div>` : '';
   const notas = fac ? `
-    <fieldset class="pv-notas${ado ? ' eh-ado' : ''}" id="pv-notas">
-      <legend>Nota e peso ${opc} <span class="muted">— dá para lançar depois</span></legend>
+    <fieldset class="pv-notas${ado ? ' eh-ado' : ''}${usaPontosADO() ? '' : ' sem-pontos'}" id="pv-notas">
+      <legend><span class="nao-ado">Nota e peso</span><span class="so-ado">Entrega da ADO</span> ${opc} <span class="muted">— dá para preencher depois</span></legend>
       <label class="pv-feita so-ado"><input type="checkbox" id="pv-feita" ${p.feita ? 'checked' : ''}> Já entreguei esta ADO</label>
       <div class="linha-campos linha-3">
         <div class="campo"><label for="pv-nota"><span class="nao-ado">Nota que tirou</span><span class="so-ado">Pontos extras ganhos</span></label><input id="pv-nota" inputmode="decimal" autocomplete="off" placeholder="${ado ? 'ex.: 0,5' : 'ex.: 7,5'}" value="${numBR(p.nota)}"></div>
@@ -42,7 +42,8 @@ export function htmlFormProva({ prova = null, data = D.hojeISO(), tipo: tipoInic
         <div class="campo nao-ado"><label for="pv-peso">Peso</label><input id="pv-peso" inputmode="decimal" autocomplete="off" placeholder="1" value="${p.peso && p.peso !== 1 ? numBR(p.peso) : ''}"></div>
       </div>
       <p class="mini nao-ado">Ex.: P1 peso 1 e P2 peso 2 (a P2 vale o dobro). Sem peso, todas contam igual.</p>
-      <p class="mini so-ado">A ADO é atividade extra: os pontos somam na média da matéria no fim.</p>
+      <p class="mini so-ado com-pontos">Opcional: se o professor ainda não lançou, deixe em branco e lance depois.</p>
+      <p class="mini so-ado so-sem-pontos">Os pontos de ADO estão desligados. Se na sua faculdade a ADO vale ponto, ligue em Provas e notas → Ajustes.</p>
     </fieldset>` : '';
   return `<form class="prova-form" id="prova-form" novalidate>
     <h3>${prova ? `Editar ${esc(nomeProva(prova))}` : fac ? 'Marcar prova ou atividade' : 'Marcar prova'}</h3>
@@ -83,8 +84,9 @@ export function ligarFormProva(raiz, { id = null, aoSalvar, aoCancelar }) {
     const dados = { ...(antiga || {}), id, data: campo('#pv-data').value, materia: campo('#pv-mat').value, titulo: campo('#pv-tit').value, hora: campo('#pv-hora').value || null, obs: campo('#pv-obs').value };
     if (campo('#pv-tipo')) {
       dados.tipo = campo('#pv-tipo').value;
-      dados.nota = campo('#pv-nota').value;
-      if (ehTipoADO(dados.tipo)) { dados.feita = campo('#pv-feita').checked || dados.nota.trim() !== ''; dados.notaMax = ''; dados.peso = ''; }
+      const ado = ehTipoADO(dados.tipo);
+      if (!(ado && !usaPontosADO())) dados.nota = campo('#pv-nota').value;
+      if (ado) { dados.feita = campo('#pv-feita').checked || (usaPontosADO() && campo('#pv-nota').value.trim() !== ''); dados.notaMax = ''; dados.peso = ''; }
       else { dados.notaMax = campo('#pv-max').value; dados.peso = campo('#pv-peso').value; }
     }
     const r = salvarProva(dados);

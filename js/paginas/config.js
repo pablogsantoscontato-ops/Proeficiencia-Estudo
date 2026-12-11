@@ -37,6 +37,19 @@ export function gerarDemo(dias) {
   return lista;
 }
 
+const NIVEIS_VOLUME = [['25', 'Baixo'], ['50', 'Médio (padrão)'], ['85', 'Alto'], ['pers', 'Personalizar']];
+const nivelVolume = (v) => (['25', '50', '85'].includes(String(v)) ? String(v) : 'pers');
+function segmento(id, ops, atual) {
+  return `<div class="segmentos" id="${id}">${ops.map(([v, rot]) => `<button type="button" data-v="${v}" aria-pressed="${atual === v}" class="${atual === v ? 'ativo' : ''}">${rot}</button>`).join('')}</div>`;
+}
+/** Linha de volume: Baixo / Médio (padrão) / Alto / Personalizar (barrinha de 0 a 100%). */
+function linhaVolume(tipo, titulo, valor) {
+  const v = Number.isInteger(+valor) ? +valor : 50;
+  return `<div class="alternar"><div><b>${titulo}</b><small>${tipo === 'timer' ? 'O som do fim do bloco de foco' : 'O som da mensagem que avisa da prova'}</small></div>
+      <div class="c-som-linha">${segmento('c-vol-' + tipo, NIVEIS_VOLUME, nivelVolume(v))}<button type="button" class="btn btn-fantasma btn-peq" data-ouvir="${tipo}">${icone('play')} Ouvir</button></div></div>
+    <div class="c-extra" id="c-vol-${tipo}-extra" ${nivelVolume(v) === 'pers' ? '' : 'hidden'}><label for="c-vol-${tipo}-faixa">Volume</label><input type="range" id="c-vol-${tipo}-faixa" min="0" max="100" step="5" value="${v}"><b class="c-vol-num" id="c-vol-${tipo}-num">${v}%</b></div>`;
+}
+
 export function montar(el) {
   const p = A.prefs();
   const render = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -71,13 +84,18 @@ export function montar(el) {
     </section>
 
     <section class="card entra" id="sec-estudo">
-      <div class="card-cab"><h2>${icone('capelo')} Escola ou faculdade e lembretes</h2></div>
+      <div class="card-cab"><h2>${icone('capelo')} Escola ou faculdade, lembretes e sons</h2></div>
       <div class="alternar"><div><b>Onde você estuda?</b><small>Faculdade mostra a página Provas e notas: semestre, P1/P2, peso, média e ADOs</small></div>
         <div class="segmentos" id="c-ensino">${[['escola', 'Escola ou cursinho'], ['faculdade', 'Faculdade ou universidade']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.ensino === v}" class="${p.ensino === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
-      <div class="alternar"><div><b>Lembrar das provas</b><small>Uma mensagem no dia anterior e no dia da prova (e das ADOs), enquanto o site estiver aberto</small></div>
+      <div class="alternar"><div><b>Lembrar das provas</b><small>Uma mensagem antes da prova e no dia (também das ADOs), enquanto o site estiver aberto</small></div>
         <label class="interruptor"><input type="checkbox" id="c-lembretes" ${p.lembretes ? 'checked' : ''} aria-label="Lembrar das provas"><span></span></label></div>
-      <div class="alternar"><div><b>Som suave nos lembretes</b><small>Um toque curto e baixinho, como de mensagem</small></div>
-        <div class="c-som-linha"><button type="button" class="btn btn-fantasma btn-peq" id="c-ouvir">${icone('play')} Ouvir</button><label class="interruptor"><input type="checkbox" id="c-som-lembrete" ${p.somLembrete ? 'checked' : ''} aria-label="Som suave nos lembretes"><span></span></label></div></div>
+      <div class="alternar"><div><b>Avisar com quanto tempo antes</b><small>Além disso, sempre avisa 1 dia antes e no dia da prova</small></div>
+        ${segmento('c-ant', [['0', 'Só no dia'], ['1', '1 dia antes (padrão)'], ['3', '3 dias antes'], ['7', '7 dias antes'], ['outro', 'Outro']], [0, 1, 3, 7].includes(A.antecedenciaAviso()) ? String(A.antecedenciaAviso()) : 'outro')}</div>
+      <div class="c-extra" id="c-ant-extra" ${[0, 1, 3, 7].includes(A.antecedenciaAviso()) ? 'hidden' : ''}><label for="c-ant-dias">Quantos dias antes?</label><input type="number" id="c-ant-dias" min="1" max="60" inputmode="numeric" value="${A.antecedenciaAviso() || ''}"><span class="mini">de 1 a 60 dias</span></div>
+      <div class="alternar"><div><b>Som suave nos lembretes</b><small>Um toque curto, como de mensagem</small></div>
+        <label class="interruptor"><input type="checkbox" id="c-som-lembrete" ${p.somLembrete ? 'checked' : ''} aria-label="Som suave nos lembretes"><span></span></label></div>
+      ${linhaVolume('aviso', 'Volume do aviso de prova', p.volAviso)}
+      ${linhaVolume('timer', 'Volume do som do timer', p.volTimer)}
       <div class="alternar" id="c-linha-avisos"><div><b>Avisos no celular ou computador</b><small id="c-avisos-txt"></small></div>
         <button type="button" class="btn btn-sec btn-peq" id="c-avisos">Permitir avisos</button></div>
     </section>
@@ -148,7 +166,36 @@ export function montar(el) {
     aviso(b.dataset.v === 'faculdade' ? 'Pronto! "Provas e notas" apareceu no menu, com semestre, notas, peso e ADOs.' : 'Modo escola: as coisas de faculdade ficaram escondidas (nada foi apagado).'); });
   $('#c-lembretes', el).addEventListener('change', (e) => { A.salvarPrefs({ lembretes: e.target.checked }); aviso(e.target.checked ? 'Lembretes de prova ligados.' : 'Lembretes de prova desligados.'); });
   $('#c-som-lembrete', el).addEventListener('change', (e) => { A.salvarPrefs({ somLembrete: e.target.checked }); if (e.target.checked) AV.somSuave(); aviso(e.target.checked ? 'Som suave ligado.' : 'Lembretes sem som.'); });
-  $('#c-ouvir', el).addEventListener('click', () => AV.somSuave());
+  const ativar = (seg, v) => seg.querySelectorAll('[data-v]').forEach((x) => { x.classList.toggle('ativo', x.dataset.v === v); x.setAttribute('aria-pressed', x.dataset.v === v); });
+  /* Antecedência do aviso */
+  $('#c-ant', el).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    ativar($('#c-ant', el), b.dataset.v);
+    const extra = $('#c-ant-extra', el);
+    if (b.dataset.v === 'outro') { extra.hidden = false; $('#c-ant-dias', el).focus(); return; }
+    extra.hidden = true; A.salvarPrefs({ antecedencia: +b.dataset.v });
+    aviso(+b.dataset.v === 0 ? 'Vai avisar só no dia da prova.' : `Vai avisar ${b.dataset.v === '1' ? '1 dia' : b.dataset.v + ' dias'} antes e no dia da prova.`);
+  });
+  $('#c-ant-dias', el).addEventListener('change', (e) => {
+    const n = Number(e.target.value);
+    if (!Number.isInteger(n) || n < 1 || n > 60) { aviso('Digite um número de dias de 1 a 60.', 'erro'); e.target.value = A.antecedenciaAviso() || ''; return; }
+    A.salvarPrefs({ antecedencia: n }); aviso(`Vai avisar ${n} dia${n > 1 ? 's' : ''} antes, 1 dia antes e no dia da prova.`);
+  });
+  /* Volumes */
+  const ouvir = async (tipo) => { if (tipo === 'aviso') AV.somSuave(); else { const T = await import('../timer.js'); T.tocarSom(A.configFoco().somTipo, { forcar: true }); } };
+  for (const tipo of ['aviso', 'timer']) {
+    const chave = tipo === 'timer' ? 'volTimer' : 'volAviso';
+    const seg = $(`#c-vol-${tipo}`, el), extra = $(`#c-vol-${tipo}-extra`, el), faixa = $(`#c-vol-${tipo}-faixa`, el), num = $(`#c-vol-${tipo}-num`, el);
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      ativar(seg, b.dataset.v);
+      if (b.dataset.v === 'pers') { extra.hidden = false; faixa.focus(); return; }
+      extra.hidden = true; A.salvarPrefs({ [chave]: +b.dataset.v }); faixa.value = b.dataset.v; num.textContent = b.dataset.v + '%'; ouvir(tipo);
+    });
+    faixa.addEventListener('input', () => { num.textContent = faixa.value + '%'; });
+    faixa.addEventListener('change', () => { A.salvarPrefs({ [chave]: +faixa.value }); ouvir(tipo); aviso(+faixa.value === 0 ? 'Som desligado (volume 0%).' : `Volume em ${faixa.value}%.`); });
+  }
+  el.querySelectorAll('[data-ouvir]').forEach((b) => b.addEventListener('click', () => ouvir(b.dataset.ouvir)));
   const estadoAvisos = () => {
     const st = AV.permissao(), bt = $('#c-avisos', el), tx = $('#c-avisos-txt', el);
     if (st === 'indisponivel') { $('#c-linha-avisos', el).hidden = true; return; }

@@ -2,7 +2,7 @@
    Usado pelo fim do timer e pelos lembretes de prova/ADO (um dia antes e no dia).
    Funciona enquanto o site estiver aberto em alguma aba (não há servidor). */
 import * as D from './datas.js';
-import { prefs, provas, nomeProva, ehADO } from './armazenamento.js';
+import { prefs, provas, nomeProva, ehADO, fatorVolume, antecedenciaAviso } from './armazenamento.js';
 import { aviso } from './ui.js';
 
 const CH_ENVIADOS = 'proficiency:lembretes-enviados';
@@ -11,12 +11,13 @@ const ICONE = 'assets/favicon.svg';
 /* ---------- Som suave de mensagem (duas notas curtas e baixinhas) ---------- */
 let audio = null, somPendente = 0;
 function tocar() {
+  const fator = fatorVolume('aviso'); if (!fator) return;
   const t = audio.currentTime + 0.03;
   [[659.25, 0], [987.77, 0.13]].forEach(([f, d]) => {
     const o = audio.createOscillator(), g = audio.createGain();
     o.type = 'sine'; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t + d);
-    g.gain.exponentialRampToValueAtTime(0.06, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.06 * fator), t + d + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.45);
     o.connect(g).connect(audio.destination); o.start(t + d); o.stop(t + d + 0.5);
   });
@@ -69,8 +70,9 @@ function lerEnviados() { try { const o = JSON.parse(localStorage.getItem(CH_ENVI
 /** Texto neutro e curto: "Amanhã: P1 de Cálculo às 08:00. Bons estudos!" */
 export function textoLembrete(p, quando) {
   const nome = nomeProva(p), h = p.hora ? ` às ${p.hora}` : '';
-  if (ehADO(p)) return quando === 0 ? `Hoje vence: ${nome}${h}. Não esqueça de entregar!` : `Amanhã vence: ${nome}${h}.`;
-  return quando === 0 ? `Hoje: ${nome}${h}. Boa prova!` : `Amanhã: ${nome}${h}. Bons estudos hoje!`;
+  const dia = p.data.split('-').reverse().slice(0, 2).join('/');
+  if (ehADO(p)) return quando === 0 ? `Hoje vence: ${nome}${h}. Não esqueça de entregar!` : quando === 1 ? `Amanhã vence: ${nome}${h}.` : `Em ${quando} dias (${dia}) vence: ${nome}.`;
+  return quando === 0 ? `Hoje: ${nome}${h}. Boa prova!` : quando === 1 ? `Amanhã: ${nome}${h}. Bons estudos hoje!` : `Em ${quando} dias (${dia}): ${nome}. A prova está chegando!`;
 }
 
 /** Avisa (uma vez só) as provas de hoje e de amanhã. Retorna os textos enviados. */
@@ -79,18 +81,24 @@ export function verificarLembretes() {
   if (!p.lembretes) return [];
   // Aba escondida e sem permissão de aviso do aparelho: espera a pessoa voltar para a aba (aí aparece na tela).
   if (document.hidden && permissao() !== 'granted') return [];
-  const hoje = D.hojeISO(), amanha = D.somarDias(hoje, 1);
+  const hoje = D.hojeISO();
+  const ant = antecedenciaAviso();
+  // Avisos: com a antecedência escolhida (ex.: 7 dias antes), de novo 1 dia antes e no dia. Cada um uma vez só.
+  const marcos = [...new Set([ant, 1, 0])].filter((m) => m <= ant).sort((a, b) => a - b);
   const enviados = lerEnviados();
   const novos = [];
   for (const pv of provas()) {
-    const quando = pv.data === hoje ? 0 : pv.data === amanha ? 1 : -1;
-    if (quando < 0 || (ehADO(pv) && pv.feita)) continue;
-    const k = `${pv.id}|${pv.data}|${quando}`;
+    const quando = D.diferencaDias(hoje, pv.data);
+    if (quando < 0 || quando > ant || (ehADO(pv) && pv.feita)) continue;
+    const marco = marcos.find((m) => m >= quando);
+    const k = `${pv.id}|${pv.data}|${marco}`;
     if (enviados[k]) continue;
-    enviados[k] = hoje; novos.push({ pv, quando });
+    // Marca este e os marcos maiores (se o site ficou dias fechado, não manda os atrasados).
+    marcos.filter((m) => m >= marco).forEach((m) => { enviados[`${pv.id}|${pv.data}|${m}`] = pv.data; });
+    novos.push({ pv, quando });
   }
-  // Limpa marcas antigas (mais de 3 dias) para a lista não crescer para sempre.
-  for (const [k, d] of Object.entries(enviados)) if (typeof d !== 'string' || D.diferencaDias(d, hoje) > 3) delete enviados[k];
+  // Limpa marcas de provas que já passaram, para a lista não crescer para sempre.
+  for (const [k, d] of Object.entries(enviados)) if (typeof d !== 'string' || d < hoje) delete enviados[k];
   try { localStorage.setItem(CH_ENVIADOS, JSON.stringify(enviados)); } catch { /* sem espaço: tenta de novo depois */ }
   if (!novos.length) return [];
   novos.sort((a, b) => a.quando - b.quando);

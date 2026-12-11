@@ -59,7 +59,7 @@ export function montar(el, params) {
         <div class="campo"><label for="c-ciclos">Pausa longa a cada</label><select id="c-ciclos">${[2, 3, 4, 5, 6, 8].map((n) => `<option value="${n}" ${n === c.ciclos ? 'selected' : ''}>${n} blocos</option>`).join('')}</select></div>
       </form>
       <div class="alternar"><div><b>Registrar automaticamente</b><small>Salva o bloco de foco como sessão de estudo</small></div><label class="interruptor"><input type="checkbox" id="c-auto" ${c.autoRegistrar ? 'checked' : ''} aria-label="Registrar automaticamente"><span></span></label></div>
-      <div class="alternar"><div><b>Som ao terminar</b><small>Um aviso curto no fim de cada bloco</small></div><label class="interruptor"><input type="checkbox" id="c-som" ${c.som ? 'checked' : ''} aria-label="Som ao terminar"><span></span></label></div>
+      <div class="alternar"><div><b>Som ao terminar</b><small>Um aviso curto no fim de cada bloco · <a href="#config">mudar o volume</a></small></div><label class="interruptor"><input type="checkbox" id="c-som" ${c.som ? 'checked' : ''} aria-label="Som ao terminar"><span></span></label></div>
       <div class="sons-timer${c.som ? '' : ' desligado'}" id="sons" role="radiogroup" aria-label="Escolha o som do fim do timer">
         ${Object.entries(T.SONS).map(([id, s]) => `<button type="button" role="radio" class="som-op" data-som="${id}" aria-checked="${id === c.somTipo}">
           <span class="som-play">${icone('play')}</span><span><b>${s.nome}</b><small>${s.desc}</small></span></button>`).join('')}

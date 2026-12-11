@@ -5,7 +5,7 @@
    - O estado fica salvo: recarregar a página não perde o bloco.
    - Ao terminar um bloco de foco, registra a sessão de estudo (se ativado).
    ========================================================== */
-import { configFoco, lerBruto, gravarBruto, removerBruto, nomeMateria, materias } from './armazenamento.js';
+import { configFoco, fatorVolume, lerBruto, gravarBruto, removerBruto, nomeMateria, materias } from './armazenamento.js';
 import { hojeISO, paraHora, somarDias } from './datas.js';
 import { salvarSessao } from './registroRapido.js';
 import { mensagem } from './avisos.js';
@@ -147,7 +147,9 @@ function contexto() {
   return audio;
 }
 /** Uma nota com ataque rápido e decaimento exponencial. */
+let fator = 1; // volume escolhido em Configurações (1 = padrão)
 function nota(ctx, { freq, inicio, dur, vol = 0.22, onda = 'sine' }) {
+  vol = Math.max(0.0002, vol * fator);
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = onda; o.frequency.value = freq;
   g.gain.setValueAtTime(0.0001, inicio);
@@ -177,6 +179,7 @@ const PADROES = {
 export function tocarSom(tipo, { forcar = false } = {}) {
   const c = configFoco();
   if (!c.som && !forcar) return;
+  fator = fatorVolume('timer'); if (!fator) return;
   try { const ctx = contexto(); (PADROES[tipo] || PADROES[c.somTipo] || PADROES.sino)(ctx, ctx.currentTime + 0.02); } catch { /* sem áudio */ }
 }
 /** bip(0) só destrava o áudio (celular exige um toque); bip(n>0) toca o som escolhido. */

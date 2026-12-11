@@ -842,3 +842,17 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .pn-ajustes-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
 .c-som-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #c-ensino button { white-space: normal; }
+/* Pontos de ADO desligados: o formulário da ADO mostra só "Já entreguei" */
+.pv-notas .so-sem-pontos { display: none; }
+.pv-notas.eh-ado.sem-pontos .so-sem-pontos { display: revert; }
+.pv-notas.eh-ado.sem-pontos .linha-campos.linha-3, .pv-notas.eh-ado.sem-pontos .com-pontos { display: none; }
+.pn-ado-pontos { border-bottom: 0; margin: 4px 0 8px; }
+.pn-ado .mini .link-btn { display: inline; min-height: 0; padding: 0; }
+.pv-notas.eh-ado .pv-feita { display: flex; }
+/* Configurações: linha extra (dias de antecedência e volume personalizado) */
+.c-extra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0 12px; border-bottom: 1px solid var(--borda); }
+.c-extra[hidden] { display: none; }
+.c-extra input[type=number] { width: 6em; min-height: 44px; }
+.c-extra input[type=range] { flex: 1 1 160px; min-width: 0; height: 32px; accent-color: var(--marca, #e5484d); }
+.c-vol-num { min-width: 3.2em; text-align: right; }
+#c-ant button, .c-som-linha .segmentos button { white-space: normal; }

@@ -26,7 +26,7 @@ export const MAX_MATERIAS = 40;
 export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', ensino: 'escola', lembretes: true, somLembrete: true, semestre1: 2, semestre2: 8, mediaAprovacao: 6, adosPorSemestre: 4, mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', ensino: 'escola', lembretes: true, somLembrete: true, antecedencia: 1, volTimer: 50, volAviso: 50, semestre1: 2, semestre2: 8, mediaAprovacao: 6, adosPorSemestre: 4, adoPontos: false, mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
 export const TAMANHOS_TEXTO = { normal: 'Normal', grande: 'Grande', enorme: 'Muito grande' };
 export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
 export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
@@ -129,12 +129,18 @@ export function previaObs(t) {
   return (esp > PREVIA_OBS - 40 ? c.slice(0, esp) : c).trimEnd();
 }
 /** Troca anotações longas pela prévia (o texto inteiro vai para o banco). */
+/** "Impressão digital" curta de um texto (para saber se duas anotações longas são iguais sem ler o texto inteiro). */
+export function impressaoTexto(t) {
+  let h = 0x811c9dc5; const s = String(t || '').trim();
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+}
 function separarNotas(lista, notas) {
   for (let i = 0; i < lista.length; i++) {
     const r = lista[i];
     if (!r.obsLonga && r.obs && r.obs.length > PREVIA_OBS) {
       notas.push([r.id, r.obs]);
-      lista[i] = { ...r, obs: previaObs(r.obs), obsLonga: true };
+      lista[i] = { ...r, obs: previaObs(r.obs), obsLonga: true, obsHash: impressaoTexto(r.obs) };
     }
   }
 }
@@ -182,10 +188,10 @@ export async function procurarAnotacoes(termo, normalizar) {
 /** Sessões com a anotação inteira (para cópia de segurança e planilha). */
 async function registrosCompletos() {
   const lista = registros();
-  if (!BD.aberto() || !lista.some((r) => r.obsLonga)) return lista.map(({ obsLonga, ...r }) => r);
+  if (!BD.aberto() || !lista.some((r) => r.obsLonga)) return lista.map(({ obsLonga, obsHash, ...r }) => r);
   let notas = new Map();
   try { notas = await BD.todasNotas(); } catch (e) { console.warn(e); }
-  return lista.map(({ obsLonga, ...r }) => (obsLonga && notas.has(r.id) ? { ...r, obs: notas.get(r.id) } : r));
+  return lista.map(({ obsLonga, obsHash, ...r }) => (obsLonga && notas.has(r.id) ? { ...r, obs: notas.get(r.id) } : r));
 }
 
 /** Abre o banco, traz as sessões antigas do localStorage e carrega tudo na memória. Chamado uma vez ao abrir o site. */
@@ -261,7 +267,10 @@ export function validarRegistro(r, { manterId = true } = {}) {
     data: r.data, materia, minutos: Math.round(min), inicio: inicio ? inicio.slice(0, 5) : null, foco,
     obs: limparTexto(r.obs, LIMITE_OBS),
   };
-  if (r.obsLonga === true && reg.obs.length <= PREVIA_OBS) reg.obsLonga = true; // sessão guardada com só o começo da anotação
+  if (r.obsLonga === true && reg.obs.length <= PREVIA_OBS) { // sessão guardada com só o começo da anotação
+    reg.obsLonga = true;
+    if (typeof r.obsHash === 'string' && /^[\w.]{1,20}$/.test(r.obsHash)) reg.obsHash = r.obsHash;
+  }
   if (r.demo) reg.demo = true;
   if (typeof r.criadoEm === 'string' && r.criadoEm.length < 40) reg.criadoEm = r.criadoEm;
   return { ok: true, erros, registro: reg };
@@ -275,8 +284,11 @@ export function salvarRegistro(dados) {
   const i = lista.findIndex((x) => x.id === dados.id);
   const totalDia = lista.filter((x) => x.data === v.registro.data && x.id !== dados.id).reduce((s, x) => s + x.minutos, 0);
   if (totalDia + v.registro.minutos > MAX_DIA_MIN) return { ok: false, erros: [`Esse dia já tem ${Math.floor(totalDia / 60)}h ${totalDia % 60}min registrados; o total não pode passar de 24 horas.`] };
+  // Sessão com todos os campos iguais a outra (dia, matéria, tempo, horário, concentração e anotação): não deixa repetir.
+  const exata = lista.find((x) => x.id !== v.registro.id && sessoesIguais(x, v.registro));
+  if (exata) return { ok: false, repetida: exata, erros: [`Já existe uma sessão exatamente igual (${exata.materia}, ${exata.minutos} min em ${exata.data.split('-').reverse().join('/')}${exata.inicio ? ' às ' + exata.inicio : ''}). Não salvei para não ficar repetida. Mude algum campo se for outra sessão.`] };
   if (i < 0) {
-    // Evita a mesma sessão duas vezes (toque duplo, ou registrada no painel e depois no formulário).
+    // Também evita o toque duplo: mesma sessão salva de novo em seguida, ou no mesmo horário.
     const sig = assinatura(v.registro);
     const igual = lista.find((x) => assinatura(x) === sig && (v.registro.inicio || (x.criadoEm && Date.now() - Date.parse(x.criadoEm) < 5 * 60000)));
     if (igual) return { ok: false, repetida: igual, erros: [`Essa sessão já está registrada (${igual.materia}, ${igual.minutos} min${igual.inicio ? ' às ' + igual.inicio : ''}). Não salvei de novo para não ficar repetida.`] };
@@ -460,10 +472,16 @@ export const provasDoDia = (iso) => provas().filter((p) => p.data === iso);
 export const proximasProvas = (n = 5) => { const h = hojeISO(); return provas().filter((p) => p.data >= h).slice(0, n); };
 export const nomeProva = (p) => p.titulo || (p.tipo ? (p.materia ? `${p.tipo} de ${p.materia}` : p.tipo) : p.materia ? `Prova de ${p.materia}` : 'Prova');
 /** Escolheu "Faculdade/universidade" em Configurações: mostra semestre, notas, peso e ADO. */
+/** Volume (0–100; 50 = padrão) como multiplicador do som: 50 → 1×, 100 → 2×, 0 → mudo. */
+export const fatorVolume = (tipo) => { const v = +prefs()[tipo === 'timer' ? 'volTimer' : 'volAviso']; return (v >= 0 && v <= 100 ? v : 50) / 50; };
+/** Quantos dias antes avisar das provas (0 = só no dia). */
+export const antecedenciaAviso = () => { const v = +prefs().antecedencia; return Number.isInteger(v) && v >= 0 && v <= 60 ? v : 1; };
 export const ehFaculdade = () => prefs().ensino === 'faculdade';
 /** ADO: atividade extra que vale pontos a mais (não entra na média ponderada; soma no fim). */
 export const ehADO = (p) => chaveMateria(p.tipo || '') === 'ado';
-export const pontosADO = (lista) => lista.filter((p) => ehADO(p) && p.nota != null).reduce((s, p) => s + p.nota, 0);
+/** A pessoa escolhe se as ADOs dão pontos na média (em muitas faculdades o professor só lança no fim do semestre). */
+export const usaPontosADO = () => prefs().adoPontos === true;
+export const pontosADO = (lista) => !usaPontosADO() ? 0 : lista.filter((p) => ehADO(p) && p.nota != null).reduce((s, p) => s + p.nota, 0);
 /** Lança (ou apaga, com null) só a nota de uma prova. */
 export function lancarNota(id, nota, notaMax) {
   const p = provas().find((x) => x.id === id); if (!p) return { ok: false, erros: ['Prova não encontrada.'] };
@@ -558,6 +576,11 @@ export function analisarBackup(obj) {
 }
 
 /** Assinatura de uma sessão para comparar arquivo x dados atuais. */
+/** Anotação para comparar: as longas ficam só com o começo na memória, então compara o começo. */
+// Sessões antigas sem impressão comparam pelo começo + marca própria, então nunca são dadas como iguais a uma nova.
+const chaveObs = (r) => { const o = (r.obs || '').trim(); return r.obsLonga ? 'L:' + (r.obsHash || 'antiga:' + o) : o.length > PREVIA_OBS ? 'L:' + impressaoTexto(o) : o; };
+/** Duas sessões com todos os campos iguais. */
+export const sessoesIguais = (a, b) => assinatura(a) === assinatura(b) && (a.foco || null) === (b.foco || null) && chaveObs(a) === chaveObs(b);
 export const assinatura = (r) => `${r.data}|${chaveMateria(r.materia)}|${r.minutos}|${r.inicio || ''}`;
 
 export function aplicarBackup(analise, modo = 'mesclar') {
@@ -603,7 +626,9 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     if (p.texto in TAMANHOS_TEXTO) novo.texto = p.texto;
     for (const k of ['semestre1', 'semestre2']) if (Number.isInteger(p[k]) && p[k] >= 1 && p[k] <= 12) novo[k] = p[k];
     if (['escola', 'faculdade'].includes(p.ensino)) novo.ensino = p.ensino;
-    for (const k of ['lembretes', 'somLembrete']) if (typeof p[k] === 'boolean') novo[k] = p[k];
+    if (Number.isInteger(p.antecedencia) && p.antecedencia >= 0 && p.antecedencia <= 60) novo.antecedencia = p.antecedencia;
+    for (const k of ['volTimer', 'volAviso']) if (Number.isInteger(p[k]) && p[k] >= 0 && p[k] <= 100) novo[k] = p[k];
+    for (const k of ['lembretes', 'somLembrete', 'adoPontos']) if (typeof p[k] === 'boolean') novo[k] = p[k];
     if (Number.isInteger(p.adosPorSemestre) && p.adosPorSemestre >= 0 && p.adosPorSemestre <= 20) novo.adosPorSemestre = p.adosPorSemestre;
     if (typeof p.mediaAprovacao === 'number' && p.mediaAprovacao >= 0 && p.mediaAprovacao <= 10) novo.mediaAprovacao = p.mediaAprovacao;
     if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
