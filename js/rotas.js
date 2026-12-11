@@ -4,7 +4,7 @@ export const PAGINAS = [
   { id: 'registrar', titulo: 'Registrar estudo', icone: 'registrar', grupo: 'Acompanhar', principal: true },
   { id: 'estatisticas', titulo: 'Estatísticas', icone: 'estatisticas', grupo: 'Acompanhar', principal: true },
   { id: 'calendario', titulo: 'Calendário', icone: 'calendario', grupo: 'Acompanhar', principal: true },
-  { id: 'provas', titulo: 'Provas e notas', icone: 'capelo', grupo: 'Acompanhar' },
+  { id: 'provas', titulo: 'Provas e notas', icone: 'capelo', grupo: 'Acompanhar', so: 'faculdade' },
   { id: 'metas', titulo: 'Metas e matérias', icone: 'metas', grupo: 'Acompanhar' },
   { id: 'foco', titulo: 'Timer de foco', icone: 'timer', grupo: 'Ferramentas' },
   { id: 'assistente', titulo: 'Lumi, a corujinha', icone: 'assistente', grupo: 'Ferramentas' },

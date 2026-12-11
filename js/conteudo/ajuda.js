@@ -90,15 +90,16 @@ export const AJUDA = [
     ],
     campos: [['Cores', 'Cinza: sem estudo. Vermelho claro: menos da metade da meta. Médio: mais da metade. Forte com ✓: meta batida. Gradiente: 150% da meta ou mais.']] },
 
-  { id: 'provas', cat: 'estatisticas', t: 'Provas, notas e média do semestre', intro: 'Serve para escola e faculdade: marque as provas, lance as notas e veja a média de cada matéria.',
+  { id: 'provas', cat: 'estatisticas', t: 'Provas, lembretes, notas e ADO (faculdade)', intro: 'Marque provas no Calendário. Quem faz faculdade pode ligar notas por semestre, peso e ADOs.',
     passos: [
-      'Toque em "Marcar prova" (em Provas e notas ou no Calendário). Escolha a matéria, o tipo (P1, P2, Exame final, Trabalho…) e o dia.',
-      'A nota e o peso são opcionais. Quando sair o resultado, abra Provas e notas e toque em "Lançar nota" ao lado da prova.',
-      'Cada matéria mostra a média do semestre, ponderada pelo peso. Se ainda faltam provas, o site diz quanto você precisa tirar para passar.',
-      'Use as setas para ver semestres anteriores. Em "Ajustes" você muda a média para passar (padrão 6) e os meses em que cada semestre começa.',
+      'Toque em "Marcar prova" no Calendário. Só o dia é necessário; matéria, horário, nome e o que vai cair são opcionais.',
+      'O site manda uma mensagem no dia anterior e no dia da prova, com um som suave. Em Configurações você liga ou desliga o lembrete e o som, e pode permitir os avisos do aparelho para recebê-los com o site em segundo plano.',
+      'Faz faculdade? Em Configurações, em "Onde você estuda?", escolha "Faculdade ou universidade". Aparece a página Provas e notas no menu.',
+      'Na faculdade, cada prova pode ter tipo (P1, P2, Exame final…), nota e peso, todos opcionais. Quando sair o resultado, toque em "Lançar nota".',
+      'ADO é a atividade extra que dá pontos a mais (normalmente 4 por semestre). Marque com "Marcar ADO", toque em "Marcar entregue" quando entregar e lance os pontos ganhos: eles somam na média da matéria.',
       'A mesma prova não pode ser marcada duas vezes no mesmo dia: para mudar algo, use o botão Editar dela.',
     ],
-    campos: [['Peso', 'Quanto a prova conta na média. Ex.: P1 peso 1 e P2 peso 2 — a P2 vale o dobro. Sem peso, todas contam igual.'], ['Vale quanto', 'A nota máxima da prova (10, 100, 30…). O site converte tudo para 0 a 10 na média.']] },
+    campos: [['Peso', 'Quanto a prova conta na média. Ex.: P1 peso 1 e P2 peso 2 — a P2 vale o dobro. Sem peso, todas contam igual.'], ['Vale quanto', 'A nota máxima da prova (10, 100, 30…). O site converte tudo para 0 a 10 na média.'], ['Lembretes', 'Funcionam enquanto o site estiver aberto em alguma aba do navegador (o site não tem servidor).']] },
 
   /* ---------- Metas, matérias e foco ---------- */
   { id: 'metas', cat: 'metas', t: 'Como configurar metas e matérias', intro: 'As metas personalizam todos os cálculos: anel, sequências, calendário e a Lumi.',

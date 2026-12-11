@@ -2,7 +2,7 @@
    Fevereiro tem 29 dias em anos bissextos (calculado, nunca fixo). */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros, corMateria, provas, provasDoDia, proximasProvas, excluirProva, nomeProva, obsCompleta, PREVIA_OBS } from '../armazenamento.js';
+import { registros, corMateria, provas, provasDoDia, proximasProvas, excluirProva, ehFaculdade, ehADO, nomeProva, obsCompleta, PREVIA_OBS } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, $$, esc, botaoAjuda, aviso, confirmar } from '../ui.js';
 import { htmlFormProva, ligarFormProva, quandoProva, textoNota } from '../componentes/formProva.js';
@@ -161,7 +161,7 @@ export function montar(el, params) {
         <span class="prova-info"><b>${esc(nomeProva(p))}</b><small>${esc(D.fmtDataLonga(p.data))}${p.hora ? ' · às ' + p.hora : ''}</small></span>
         <span class="pilula ${D.diferencaDias(D.hojeISO(), p.data) <= 3 ? 'amarelo' : ''}">${quandoProva(p.data)}</span></button></li>`).join('')}</ul>`
       : '<p class="mini">Nenhuma prova marcada. Toque em <b>Marcar prova</b> ou em um dia do calendário.</p>'}
-      <a class="link-btn" href="#provas">${icone('capelo')} Notas e média do semestre</a>`;
+      ${ehFaculdade() ? `<a class="link-btn" href="#provas">${icone('capelo')} Notas, ADOs e média do semestre</a>` : ''}`;
   }
   $('#cal-provas', el).addEventListener('click', (e) => {
     const b = e.target.closest('[data-ir-prova]'); if (!b) return;
@@ -286,7 +286,7 @@ export function montar(el, params) {
     const editando = pf && pf.id ? lista.find((p) => p.id === pf.id) : null;
     const form = pf ? htmlFormProva({ prova: editando, data: selecionado }) : '';
     const itens = lista.filter((p) => !editando || p.id !== editando.id).map((p) => `<li class="prova-dia-item" data-pv="${p.id}">
-        <span class="prova-selo" aria-hidden="true">Prova</span>
+        <span class="prova-selo" aria-hidden="true">${ehADO(p) ? 'ADO' : 'Prova'}</span>
         <span class="ds-info"><b>${esc(nomeProva(p))}</b><small>${p.hora ? 'às ' + p.hora + ' · ' : ''}${quandoProva(p.data)}${p.titulo && p.materia ? ' · ' + esc(p.materia) : ''}${p.nota != null ? ' · nota ' + textoNota(p) : ''}${p.peso !== 1 ? ' · peso ' + String(p.peso).replace('.', ',') : ''}</small>${p.obs ? `<small class="prova-obs">${esc(p.obs)}</small>` : ''}</span>
         <span class="prova-acoes"><button type="button" class="btn-icone" data-pv-editar="${p.id}" aria-label="Editar ${esc(nomeProva(p))}" title="Editar">${icone('editar')}</button><button type="button" class="btn-icone perigo" data-pv-apagar="${p.id}" aria-label="Apagar ${esc(nomeProva(p))}" title="Apagar">${icone('lixo')}</button></span></li>`).join('');
     return `${itens ? `<ul class="det-provas">${itens}</ul>` : ''}${form || `<button type="button" class="btn btn-sec btn-bloco" data-pv-nova>${icone('plus')} ${lista.length ? 'Marcar outra prova neste dia' : 'Marcar prova neste dia'}</button>`}`;

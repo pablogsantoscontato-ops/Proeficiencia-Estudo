@@ -1,7 +1,7 @@
 /* Painel principal */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros, prefs, salvarPrefs, temDemonstracao, corMateria, armazenamentoDisponivel, proximasProvas, nomeProva } from '../armazenamento.js';
+import { registros, prefs, salvarPrefs, temDemonstracao, corMateria, armazenamentoDisponivel, proximasProvas, nomeProva, ehFaculdade } from '../armazenamento.js';
 import { baixarBackup } from '../backup.js';
 import { quandoProva } from '../componentes/formProva.js';
 import { icone } from '../icones.js';
@@ -15,7 +15,7 @@ function faixaProvas() {
   const l = proximasProvas(3).filter((p) => D.diferencaDias(hoje, p.data) <= 30);
   if (!l.length) return '';
   const q = (iso) => { const t = quandoProva(iso); return t.startsWith('em ') ? `em <b>${t.slice(3)}</b>` : `<b>${t}</b>`; };
-  return `<a class="faixa-provas entra" href="#provas">
+  return `<a class="faixa-provas entra" href="${ehFaculdade() ? '#provas' : `#calendario?data=${l[0].data}`}">
     <span class="fp-ic" aria-hidden="true">${icone('alvo')}</span>
     <span class="fp-txt">${l.map((p) => `<span>${esc(nomeProva(p))} ${q(p.data)} <small>(${D.fmtData(p.data)}${p.hora ? ' às ' + p.hora : ''})</small></span>`).join('')}</span>
     <span class="fp-ver">Ver provas</span></a>`;

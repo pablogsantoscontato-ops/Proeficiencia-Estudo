@@ -6,6 +6,7 @@ import { icone, logo } from './icones.js';
 import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc, aviso } from './ui.js';
 import { prefs, salvarPrefs, aoMudar, registros, migrarArmazenamento, iniciarArmazenamento } from './armazenamento.js';
 import { aoMudarFora } from './bd.js';
+import { iniciarLembretes } from './avisos.js';
 import { destruirTodos } from './graficos.js';
 import { iniciarMascote, atualizarMascote } from './mascote.js';
 import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
@@ -15,10 +16,25 @@ let paginaAtual = null;
 let moduloAtual = null;
 let navegando = 0;
 
+function marcarMenu(id) {
+  $$('[data-pag]').forEach((a) => {
+    const ativo = a.dataset.pag === id;
+    a.classList.toggle('ativo', ativo);
+    if (ativo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  const mais = $('#btn-mais');
+  if (mais) mais.classList.toggle('ativo', !['dashboard', 'estatisticas', 'foco', 'registrar'].includes(id));
+}
+
+/** Páginas do menu: "Provas e notas" só para quem escolheu faculdade em Configurações. */
+const paginasMenu = () => PAGINAS.filter((p) => !p.so || prefs().ensino === p.so);
+let ensinoMenu = null;
+
 /* ---------- Navegação lateral (PC) ---------- */
 function montarNavegacao() {
+  ensinoMenu = prefs().ensino;
   const grupos = {};
-  PAGINAS.forEach((p) => (grupos[p.grupo] ||= []).push(p));
+  paginasMenu().forEach((p) => (grupos[p.grupo] ||= []).push(p));
   $('#nav-lateral').innerHTML = Object.entries(grupos).map(([g, itens]) => `
     <div class="nav-grupo"><span class="nav-grupo-titulo">${g}</span>
       ${itens.map((p) => `<a class="nav-item" href="#${p.id}" data-pag="${p.id}">${icone(p.icone)}<span>${p.titulo}</span></a>`).join('')}
@@ -33,7 +49,7 @@ function montarNavegacao() {
     ${item(P.foco, 'Foco')}
     <button class="bn-item" type="button" id="btn-mais" aria-haspopup="dialog" aria-expanded="false">${icone('grade')}<span>Mais</span></button>`;
 
-  const outras = PAGINAS.filter((p) => !['dashboard', 'estatisticas', 'foco', 'registrar'].includes(p.id));
+  const outras = paginasMenu().filter((p) => !['dashboard', 'estatisticas', 'foco', 'registrar'].includes(p.id));
   $('#folha-mais').innerHTML = `<div class="folha-alca" aria-hidden="true"></div>
     <div class="folha-cab"><h2>Mais páginas</h2><button class="btn-icone" id="fechar-mais" aria-label="Fechar">${icone('x')}</button></div>
     <div class="folha-grade">${outras.map((p) => `<a class="folha-item" href="#${p.id}" data-pag="${p.id}">${icone(p.icone)}<span>${p.titulo}</span></a>`).join('')}</div>`;
@@ -87,13 +103,7 @@ async function navegar() {
   if (moduloAtual && moduloAtual.desmontar) { try { moduloAtual.desmontar(); } catch (e) { console.error(e); } }
   destruirTodos();
 
-  $$('[data-pag]').forEach((a) => {
-    const ativo = a.dataset.pag === id;
-    a.classList.toggle('ativo', ativo);
-    if (ativo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  });
-  const mais = $('#btn-mais');
-  if (mais) mais.classList.toggle('ativo', !['dashboard', 'estatisticas', 'foco', 'registrar'].includes(id));
+  marcarMenu(id);
   $('#titulo-pc').textContent = info.titulo;
   $('#titulo-movel').textContent = info.titulo;
   document.title = `${info.titulo} · Proficiency Study`;
@@ -206,6 +216,7 @@ async function iniciar() {
     if (tipo === 'prefs' || tipo === 'tudo') {
       const temaAntes = document.documentElement.dataset.tema;
       aplicarPreferenciasVisuais(); rotuloTema(); rodapeSidebar();
+      if (prefs().ensino !== ensinoMenu) { montarNavegacao(); marcarMenu(paginaAtual); }
       atualizarMascote(paginaAtual);
       if (temaAntes !== document.documentElement.dataset.tema) navegar(); // redesenha gráficos com as cores do tema
     }
@@ -213,6 +224,7 @@ async function iniciar() {
   /* Alterações feitas em outra aba do mesmo navegador */
   window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('proficiency:') && !e.key.endsWith(':foco-estado')) location.reload(); });
   aoMudarFora(() => location.reload());
+  iniciarLembretes(); // lembretes de prova/ADO e avisos do aparelho
   window.addEventListener('proficiency:erro-gravar', () => aviso('Não foi possível salvar no navegador. O espaço pode estar cheio: baixe uma cópia em Configurações.', 'erro', 7000));
   window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (prefs().tema === 'sistema') { aplicarPreferenciasVisuais(); rotuloTema(); navegar(); } });
 

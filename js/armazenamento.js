@@ -17,7 +17,7 @@ export const PREVIA_OBS = 160;
 export const MAX_PROVAS = 3000;
 export const LIMITE_PROVA_TXT = 300;
 /** Tipos de avaliação (escola e faculdade). */
-export const TIPOS_PROVA = ['P1', 'P2', 'P3', 'P4', 'Exame final', 'Recuperação', 'Trabalho', 'Seminário', 'Simulado', 'Lista', 'Prova prática'];
+export const TIPOS_PROVA = ['P1', 'P2', 'P3', 'P4', 'ADO', 'Exame final', 'Recuperação', 'Trabalho', 'Seminário', 'Simulado', 'Lista', 'Prova prática'];
 export const MESES_SEMESTRE_PADRAO = { semestre1: 2, semestre2: 8 };
 export const LIMITE_MATERIA = 40;
 export const MAX_SESSAO_MIN = 16 * 60;
@@ -26,7 +26,7 @@ export const MAX_MATERIAS = 40;
 export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', semestre1: 2, semestre2: 8, mediaAprovacao: 6, mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', ensino: 'escola', lembretes: true, somLembrete: true, semestre1: 2, semestre2: 8, mediaAprovacao: 6, adosPorSemestre: 4, mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
 export const TAMANHOS_TEXTO = { normal: 'Normal', grande: 'Grande', enorme: 'Muito grande' };
 export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
 export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
@@ -417,7 +417,6 @@ export function validarProva(p) {
   if (!dataValida(p.data) || p.data < DATA_MINIMA) erros.push('Escolha o dia da prova.');
   const materia = nomeMateria(p.materia);
   const titulo = limparTexto(p.titulo, 80).replace(/\s+/g, ' ').trim();
-  if (!materia && !titulo) erros.push('Diga de qual matéria é a prova.');
   const hora = p.hora === '' || p.hora == null ? null : p.hora;
   if (hora !== null && !horaValida(hora)) erros.push('Horário inválido.');
   const tipo = limparTexto(p.tipo, 30).replace(/\s+/g, ' ').trim();
@@ -431,7 +430,7 @@ export function validarProva(p) {
   return { ok: true, prova: {
     id: typeof p.id === 'string' && /^[\w-]{2,40}$/.test(p.id) ? p.id : 'p' + novoId().slice(1),
     data: p.data, materia, titulo, tipo, hora: hora ? hora.slice(0, 5) : null, obs: limparTexto(p.obs, LIMITE_PROVA_TXT).trim(),
-    nota: nota === null ? null : arred(nota), notaMax: arred(notaMax), peso: arred(peso),
+    nota: nota === null ? null : arred(nota), notaMax: arred(notaMax), peso: arred(peso), feita: p.feita === true,
   } };
 }
 export function provas() {
@@ -459,11 +458,21 @@ export const assinaturaProva = (p) => `${p.data}|${chaveMateria(p.materia || '')
 export const provasDoDia = (iso) => provas().filter((p) => p.data === iso);
 /** Próximas provas a partir de hoje (inclui hoje). */
 export const proximasProvas = (n = 5) => { const h = hojeISO(); return provas().filter((p) => p.data >= h).slice(0, n); };
-export const nomeProva = (p) => p.titulo || (p.tipo ? (p.materia ? `${p.tipo} de ${p.materia}` : p.tipo) : `Prova de ${p.materia}`);
+export const nomeProva = (p) => p.titulo || (p.tipo ? (p.materia ? `${p.tipo} de ${p.materia}` : p.tipo) : p.materia ? `Prova de ${p.materia}` : 'Prova');
+/** Escolheu "Faculdade/universidade" em Configurações: mostra semestre, notas, peso e ADO. */
+export const ehFaculdade = () => prefs().ensino === 'faculdade';
+/** ADO: atividade extra que vale pontos a mais (não entra na média ponderada; soma no fim). */
+export const ehADO = (p) => chaveMateria(p.tipo || '') === 'ado';
+export const pontosADO = (lista) => lista.filter((p) => ehADO(p) && p.nota != null).reduce((s, p) => s + p.nota, 0);
 /** Lança (ou apaga, com null) só a nota de uma prova. */
 export function lancarNota(id, nota, notaMax) {
   const p = provas().find((x) => x.id === id); if (!p) return { ok: false, erros: ['Prova não encontrada.'] };
   return salvarProva({ ...p, nota, notaMax: notaMax == null || notaMax === '' ? p.notaMax : notaMax });
+}
+/** Marca (ou desmarca) uma ADO/atividade como entregue. */
+export function marcarFeita(id, feita) {
+  const p = provas().find((x) => x.id === id); if (!p) return { ok: false, erros: ['Atividade não encontrada.'] };
+  return salvarProva({ ...p, feita: !!feita });
 }
 
 /* ---------- Semestres (faculdade) ---------- */
@@ -491,7 +500,7 @@ export function semestre(ano, n) {
 /** Média (0–10) das notas lançadas, ponderada pelo peso. null se nenhuma nota. */
 export function mediaProvas(lista) {
   let s = 0, p = 0;
-  for (const x of lista) if (x.nota != null) { s += (x.nota / x.notaMax) * 10 * x.peso; p += x.peso; }
+  for (const x of lista) if (x.nota != null && !ehADO(x)) { s += (x.nota / x.notaMax) * 10 * x.peso; p += x.peso; }
   return p ? s / p : null;
 }
 
@@ -579,7 +588,7 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     const porChave = new Map(); atuais.forEach((p) => { porChave.set('id:' + p.id, p); porChave.set(assinaturaProva(p), p); });
     analise.provas.forEach((p) => {
       const ja = porChave.get('id:' + p.id) || porChave.get(assinaturaProva(p));
-      if (ja) { if (ja.nota == null && p.nota != null) { ja.nota = p.nota; ja.notaMax = p.notaMax; ja.peso = p.peso; } return; }
+      if (ja) { if (ja.nota == null && p.nota != null) { ja.nota = p.nota; ja.notaMax = p.notaMax; ja.peso = p.peso; } if (p.feita) ja.feita = true; return; }
       atuais.push(p); porChave.set('id:' + p.id, p); porChave.set(assinaturaProva(p), p);
     });
     gravar(CH.provas, atuais.slice(-MAX_PROVAS));
@@ -593,6 +602,9 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     if (['normais', 'reduzidas', 'desligadas'].includes(p.animacoes)) novo.animacoes = p.animacoes;
     if (p.texto in TAMANHOS_TEXTO) novo.texto = p.texto;
     for (const k of ['semestre1', 'semestre2']) if (Number.isInteger(p[k]) && p[k] >= 1 && p[k] <= 12) novo[k] = p[k];
+    if (['escola', 'faculdade'].includes(p.ensino)) novo.ensino = p.ensino;
+    for (const k of ['lembretes', 'somLembrete']) if (typeof p[k] === 'boolean') novo[k] = p[k];
+    if (Number.isInteger(p.adosPorSemestre) && p.adosPorSemestre >= 0 && p.adosPorSemestre <= 20) novo.adosPorSemestre = p.adosPorSemestre;
     if (typeof p.mediaAprovacao === 'number' && p.mediaAprovacao >= 0 && p.mediaAprovacao <= 10) novo.mediaAprovacao = p.mediaAprovacao;
     if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
     gravar(CH.prefs, { ...prefs(), ...novo, boasVindas: true });

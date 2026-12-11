@@ -826,3 +826,19 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
   .pn-barra #pn-atual { flex: 1 1 100%; }
 }
 @media (max-width: 400px) { .linha-campos.linha-3 { grid-template-columns: minmax(0, 1fr); } .pn-resumo { grid-template-columns: minmax(0, 1fr); } }
+/* Faculdade: ADO, convite e campos que mudam com o tipo */
+.pv-notas .so-ado { display: none; }
+.pv-notas.eh-ado .so-ado { display: revert; }
+.pv-notas.eh-ado .nao-ado { display: none; }
+.pv-notas.eh-ado .linha-campos.linha-3 { grid-template-columns: minmax(0, 1fr); }
+.pv-feita { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; margin-bottom: 6px; }
+.pv-feita input { width: 22px; height: 22px; accent-color: var(--verde); }
+.pn-ado .barra { margin: 10px 0 14px; height: 10px; }
+.pn-ado .barra-valor { background: var(--verde); }
+.pn-ado .pn-lista { margin-bottom: 12px; }
+.pn-item.ado-feita .pn-nota.tem { color: var(--verde); border-color: rgba(52, 211, 153, .4); font-weight: 700; }
+.pn-bonus { margin: 10px 0 0; color: var(--verde); }
+.pn-convite { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.pn-ajustes-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.c-som-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#c-ensino button { white-space: normal; }

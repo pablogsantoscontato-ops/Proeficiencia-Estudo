@@ -8,6 +8,7 @@
 import { configFoco, lerBruto, gravarBruto, removerBruto, nomeMateria, materias } from './armazenamento.js';
 import { hojeISO, paraHora, somarDias } from './datas.js';
 import { salvarSessao } from './registroRapido.js';
+import { mensagem } from './avisos.js';
 
 const CHAVE = 'foco-estado';
 export const MODOS = { foco: 'Foco', curta: 'Pausa curta', longa: 'Pausa longa' };
@@ -185,12 +186,11 @@ export function bip(vezes = 1) {
   if (vezes) tocarSom(configFoco().somTipo);
 }
 function avisarFim(modo) {
-  bip(1);
-  try {
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('Proficiency Study', { body: modo === 'foco' ? 'Bloco de foco concluído! Hora de uma pausa.' : 'Pausa encerrada. Bora voltar ao foco?', icon: 'assets/favicon.svg' });
-    }
-  } catch { /* ignora */ }
+  bip(1); // som do timer (o escolhido em Timer de foco)
+  // Mensagem: aviso do aparelho se a aba estiver escondida; na tela se estiver em outra página
+  // (na página do timer ela já mostra o próprio aviso, então não repete).
+  mensagem(modo === 'foco' ? 'Bloco de foco concluído! Hora de uma pausa.' : 'Pausa encerrada. Bora voltar ao foco?',
+    { titulo: 'Timer de foco', tag: 'timer', naTela: !location.hash.startsWith('#foco') });
 }
 
 /** Chamado na inicialização do app: retoma um bloco em andamento (ou conclui se já passou do horário). */

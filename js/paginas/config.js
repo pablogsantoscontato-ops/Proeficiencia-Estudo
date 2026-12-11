@@ -5,6 +5,7 @@ import { icone } from '../icones.js';
 import { $, esc, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { formMetasHTML, ligarFormMetas } from './metas.js';
 import * as B from '../backup.js';
+import * as AV from '../avisos.js';
 
 const OBS_DEMO = {
   'Inglês': ['Revisei o present perfect e fiz 20 exercícios.', 'Listening com podcast e anotações de vocabulário.', 'Leitura de um artigo e resumo em inglês.'],
@@ -69,6 +70,18 @@ export function montar(el) {
         <button type="button" class="btn btn-sec btn-peq" id="c-bv">Abrir</button></div>
     </section>
 
+    <section class="card entra" id="sec-estudo">
+      <div class="card-cab"><h2>${icone('capelo')} Escola ou faculdade e lembretes</h2></div>
+      <div class="alternar"><div><b>Onde você estuda?</b><small>Faculdade mostra a página Provas e notas: semestre, P1/P2, peso, média e ADOs</small></div>
+        <div class="segmentos" id="c-ensino">${[['escola', 'Escola ou cursinho'], ['faculdade', 'Faculdade ou universidade']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.ensino === v}" class="${p.ensino === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
+      <div class="alternar"><div><b>Lembrar das provas</b><small>Uma mensagem no dia anterior e no dia da prova (e das ADOs), enquanto o site estiver aberto</small></div>
+        <label class="interruptor"><input type="checkbox" id="c-lembretes" ${p.lembretes ? 'checked' : ''} aria-label="Lembrar das provas"><span></span></label></div>
+      <div class="alternar"><div><b>Som suave nos lembretes</b><small>Um toque curto e baixinho, como de mensagem</small></div>
+        <div class="c-som-linha"><button type="button" class="btn btn-fantasma btn-peq" id="c-ouvir">${icone('play')} Ouvir</button><label class="interruptor"><input type="checkbox" id="c-som-lembrete" ${p.somLembrete ? 'checked' : ''} aria-label="Som suave nos lembretes"><span></span></label></div></div>
+      <div class="alternar" id="c-linha-avisos"><div><b>Avisos no celular ou computador</b><small id="c-avisos-txt"></small></div>
+        <button type="button" class="btn btn-sec btn-peq" id="c-avisos">Permitir avisos</button></div>
+    </section>
+
     <section class="card entra">
       <div class="card-cab"><h2>${icone('livro')} Registros</h2><span class="pilula">${pl(regs.length, 'sessão', 'sessões')}</span></div>
       <p class="mini">${regs.length ? `De ${D.fmtData(regs[0].data)} a ${D.fmtData(regs[regs.length - 1].data)}.` : 'Nenhuma sessão registrada ainda.'} ${A.temDemonstracao() ? `<b>${regs.filter((r) => r.demo).length.toLocaleString('pt-BR')}</b> são de demonstração.` : ''}</p>
@@ -128,6 +141,24 @@ export function montar(el) {
   seg('#c-tema', 'tema', 'Tema atualizado.');
   seg('#c-anim', 'animacoes', 'Preferência de animações salva.');
   seg('#c-texto', 'texto', 'Tamanho do texto atualizado.');
+  $('#c-ensino', el).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    $('#c-ensino', el).querySelectorAll('[data-v]').forEach((x) => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-pressed', x === b); });
+    A.salvarPrefs({ ensino: b.dataset.v });
+    aviso(b.dataset.v === 'faculdade' ? 'Pronto! "Provas e notas" apareceu no menu, com semestre, notas, peso e ADOs.' : 'Modo escola: as coisas de faculdade ficaram escondidas (nada foi apagado).'); });
+  $('#c-lembretes', el).addEventListener('change', (e) => { A.salvarPrefs({ lembretes: e.target.checked }); aviso(e.target.checked ? 'Lembretes de prova ligados.' : 'Lembretes de prova desligados.'); });
+  $('#c-som-lembrete', el).addEventListener('change', (e) => { A.salvarPrefs({ somLembrete: e.target.checked }); if (e.target.checked) AV.somSuave(); aviso(e.target.checked ? 'Som suave ligado.' : 'Lembretes sem som.'); });
+  $('#c-ouvir', el).addEventListener('click', () => AV.somSuave());
+  const estadoAvisos = () => {
+    const st = AV.permissao(), bt = $('#c-avisos', el), tx = $('#c-avisos-txt', el);
+    if (st === 'indisponivel') { $('#c-linha-avisos', el).hidden = true; return; }
+    bt.hidden = st !== 'default';
+    tx.textContent = st === 'granted' ? 'Permitidos: os lembretes e o fim do timer aparecem mesmo com o site em segundo plano.'
+      : st === 'denied' ? 'Bloqueados pelo navegador. Para liberar, toque no cadeado ao lado do endereço do site e permita notificações.'
+      : 'Para receber a mensagem mesmo com o site em segundo plano.';
+  };
+  estadoAvisos();
+  $('#c-avisos', el).addEventListener('click', async () => { const st = await AV.pedirPermissao(); estadoAvisos(); aviso(st === 'granted' ? 'Avisos permitidos.' : 'O navegador não permitiu os avisos.', st === 'granted' ? 'ok' : 'erro'); });
   $('#c-mascote', el).addEventListener('change', (e) => { A.salvarPrefs({ mascote: e.target.checked }); aviso(e.target.checked ? 'Lumi flutuante ativada.' : 'Lumi flutuante oculta.'); });
 
   el.querySelectorAll('[data-demo]').forEach((b) => b.addEventListener('click', () => {

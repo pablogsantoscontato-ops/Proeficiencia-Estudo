@@ -157,7 +157,8 @@ export function montar(el, params) {
     aviso(`Som "${T.SONS[b.dataset.som].nome}" escolhido${f('c-som').checked ? '' : ' (ligue "Som ao terminar" para ouvir no fim)'}.`, 'ok', 2200);
   });
   f('c-notif')?.addEventListener('click', async () => {
-    try { const p = await Notification.requestPermission(); aviso(p === 'granted' ? 'Avisos permitidos.' : 'O navegador não permitiu os avisos.'); } catch { aviso('Este navegador não suporta avisos.', 'erro'); }
+    const p = await (await import('../avisos.js')).pedirPermissao();
+    aviso(p === 'granted' ? 'Avisos permitidos: o fim do timer e os lembretes de prova aparecem mesmo com o site em segundo plano.' : p === 'indisponivel' ? 'Este navegador não suporta avisos.' : 'O navegador não permitiu os avisos.', p === 'granted' ? 'ok' : 'erro');
   });
 
   // Espaço inicia/pausa (fora de campos de texto)
