@@ -3,10 +3,15 @@
 import * as A from './armazenamento.js';
 import { hojeISO } from './datas.js';
 
-export const TAMANHO_MAX = 300 * 1024 * 1024; // anotações longas por décadas podem passar de 50 MB
+/* Sem limite de tamanho para a cópia .json: arquivos grandes são lidos aos pedaços (8 MB por vez).
+   A planilha .csv é lida de uma vez, então tem limite. */
+export const TAMANHO_MAX_CSV = 300 * 1024 * 1024;
+const PEDACO = 8 * 1024 * 1024;
+const LIMITE_LEITURA_DIRETA = 40 * 1024 * 1024; // acima disso, lê aos pedaços (não monta um texto gigante)
 
-export function baixar(nome, texto, tipo = 'application/json') {
-  const blob = new Blob([texto], { type: tipo + ';charset=utf-8' });
+/** Baixa um arquivo. `conteudo` pode ser texto ou uma lista de pedaços de texto (para arquivos enormes). */
+export function baixar(nome, conteudo, tipo = 'application/json') {
+  const blob = new Blob(Array.isArray(conteudo) ? conteudo : [conteudo], { type: tipo + ';charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
@@ -15,9 +20,22 @@ export function baixar(nome, texto, tipo = 'application/json') {
 
 const marcarBackup = () => { try { A.salvarPrefs({ ultimoBackup: new Date().toISOString(), lembreteBackupAte: null }); } catch { /* ignora */ } };
 
+/** Monta a cópia em pedaços: JSON normal, mas com UMA SESSÃO POR LINHA.
+    Assim qualquer programa lê como JSON, e o site consegue ler aos pedaços cópias de qualquer tamanho. */
+export async function pedacosBackup() {
+  const { registros, ...resto } = await A.exportarBackup();
+  const cab = { app: resto.app, versao: resto.versao, exportadoEm: resto.exportadoEm, formato: resto.formato,
+    leitura: 'JSON com uma sessão de estudo por linha (dentro de "registros"). Pode ser aberto em qualquer editor de texto.' };
+  const depois = { ...resto }; for (const k of Object.keys(cab)) delete depois[k];
+  const partes = [JSON.stringify(cab).slice(0, -1) + ',\n"registros":[\n'];
+  for (let i = 0; i < registros.length; i++) partes.push((i ? ',\n' : '') + JSON.stringify(registros[i]));
+  partes.push('\n],\n' + JSON.stringify(depois).slice(1) + '\n');
+  return partes;
+}
+
 export async function baixarBackup() {
   const nome = `proficiency-study-backup-${hojeISO()}.json`;
-  baixar(nome, JSON.stringify(await A.exportarBackup()));
+  baixar(nome, await pedacosBackup());
   marcarBackup();
   return nome;
 }
@@ -81,23 +99,101 @@ export function normalizarBackup(bruto) {
   else if (v > A.VERSAO_DADOS) aviso = 'Esta cópia foi feita por uma versão mais nova do site. Tudo o que for reconhecido será importado normalmente.';
   return { obj, aviso };
 }
+/* ---------- Leitura aos pedaços (cópias de qualquer tamanho) ----------
+   Percorre o JSON sem montar um texto gigante: cada sessão da lista de sessões é lida e convertida sozinha;
+   o resto do arquivo (matérias, metas, provas…) é pequeno e é lido no fim. Funciona com qualquer formatação
+   (uma sessão por linha, tudo numa linha só ou com recuo), com cópias "embrulhadas" ({dados:{…}}) e listas simples. */
+const CHAVES_SESSOES = new Set(['registros', 'sessoes', 'sessões', 'sessions', 'estudos', 'records']);
+export async function lerJSONAosPedacos(arq, progresso) {
+  const dec = new TextDecoder('utf-8');
+  const resto = []; const sessoes = [];
+  const pilha = []; // {tipo:'{'|'[', lista: é a lista de sessões?}
+  let emTexto = false, escape = false, chave = '', guardando = false, chavePendente = null, ultimaString = null;
+  let pulando = false;          // dentro da lista de sessões (fora do resto)
+  let elemNivel = 0, elemTexto = ''; // sessão sendo lida (pode atravessar pedaços)
+  const fimTexto = /["\\]/g;
+  for (let pos = 0, primeiro = true; pos < arq.size; pos += PEDACO) {
+    let t = dec.decode(await arq.slice(pos, pos + PEDACO).arrayBuffer(), { stream: pos + PEDACO < arq.size });
+    if (primeiro) { t = t.replace(/^\uFEFF/, ''); primeiro = false; }
+    let ini = 0, iniElem = elemNivel ? 0 : -1;
+    for (let i = 0; i < t.length; i++) {
+      if (emTexto) {
+        // A barra do pedaço anterior "protege" este caractere: pula ele.
+        if (escape) { escape = false; continue; }
+        // Pula direto para a próxima aspa ou barra (rápido em anotações longas).
+        fimTexto.lastIndex = i;
+        const m = fimTexto.exec(t);
+        if (!m) { if (guardando && chave.length < 60) chave += t.slice(i, i + 60); i = t.length; break; }
+        if (guardando && chave.length < 60) chave += t.slice(i, m.index);
+        i = m.index;
+        if (t[i] === '\\') { if (i + 1 < t.length) i++; else escape = true; continue; } // barra: o próximo caractere faz parte do texto
+        emTexto = false; if (guardando) { ultimaString = chave; guardando = false; }
+        continue;
+      }
+      if (escape) { escape = false; continue; }
+      const c = t[i];
+      if (c === '"') { emTexto = true; const topo = pilha[pilha.length - 1]; guardando = !elemNivel && topo && topo.tipo === '{'; chave = ''; continue; }
+      if (c === ':') { chavePendente = ultimaString; ultimaString = null; continue; }
+      if (c === '{' || c === '[') {
+        const topo = pilha[pilha.length - 1];
+        if (topo && topo.lista && c === '{' && !elemNivel) { elemNivel = pilha.length + 1; iniElem = i; }
+        const ehLista = !elemNivel && c === '[' && ((!topo) || (pilha.length <= 2 && CHAVES_SESSOES.has(String(chavePendente || '').toLowerCase())));
+        pilha.push({ tipo: c, lista: ehLista });
+        chavePendente = null;
+        if (ehLista && !pulando) { resto.push(t.slice(ini, i + 1)); pulando = true; }
+        continue;
+      }
+      if (c === '}' || c === ']') {
+        const saiu = pilha.pop();
+        if (elemNivel && pilha.length < elemNivel) {
+          const txt = elemTexto + t.slice(iniElem, i + 1); elemTexto = ''; elemNivel = 0; iniElem = -1;
+          try { sessoes.push(JSON.parse(txt)); } catch { sessoes.push(null); }
+        }
+        if (saiu && saiu.lista && pulando) { pulando = false; ini = i; }
+        continue;
+      }
+      if (c === ',') { chavePendente = null; ultimaString = null; }
+    }
+    if (elemNivel && iniElem >= 0) elemTexto += t.slice(iniElem);
+    if (!pulando) resto.push(t.slice(ini));
+    if (progresso) { progresso(Math.min(1, (pos + PEDACO) / arq.size)); await new Promise((r) => setTimeout(r, 0)); }
+  }
+  if (pilha.length || emTexto) throw new Error('incompleto');
+  const base = JSON.parse(resto.join(''));
+  if (Array.isArray(base)) return sessoes;
+  // Coloca as sessões de volta na lista certa (inclusive cópias "embrulhadas" em {dados:{…}})
+  const alvo = base.dados && typeof base.dados === 'object' && !Array.isArray(base.registros) && Object.keys(base.dados).some((k) => CHAVES_SESSOES.has(k.toLowerCase())) ? base.dados : base;
+  const k = Object.keys(alvo).find((x) => CHAVES_SESSOES.has(x.toLowerCase()) && Array.isArray(alvo[x]));
+  if (k) alvo[k] = sessoes; else if (sessoes.length) alvo.registros = sessoes;
+  return base;
+}
+
 /** Decide pelo conteúdo, não só pela extensão (arquivos renomeados ou sem extensão também funcionam). */
 const pareceJSON = (t) => /^\s*[[{]/.test(t);
 
 /** Lê e valida um arquivo de backup (.json) ou a planilha (.csv) do próprio site.
     Retorna {ok, analise} ou {ok:false, erro}. Nunca lança erro. */
-export async function lerArquivo(arq) {
+export async function lerArquivo(arq, { progresso, aosPedacos } = {}) {
   try {
     if (!arq) return { ok: false, erro: 'Nenhum arquivo selecionado.' };
-    if (arq.size > TAMANHO_MAX) return { ok: false, erro: 'Arquivo muito grande (máximo de 300 MB).' };
     if (!arq.size) return { ok: false, erro: 'O arquivo está vazio.' };
     const ext = (/\.([a-z0-9]+)$/i.exec(arq.name || '') || [])[1]?.toLowerCase() || '';
     if (ext && !['json', 'csv', 'tsv', 'txt'].includes(ext)) return { ok: false, erro: 'Formato não reconhecido. Use o arquivo .json ("Baixar cópia dos meus dados") ou uma planilha .csv.' };
-    const texto = (await arq.text()).replace(/^﻿/, '');
-    if (!texto.trim()) return { ok: false, erro: 'O arquivo está vazio.' };
-    if (!pareceJSON(texto)) return lerCSV(texto);
+    const comeco = (await arq.slice(0, 4096).text()).replace(/^\uFEFF/, '');
+    if (!comeco.trim()) return { ok: false, erro: 'O arquivo está vazio.' };
+    const corrompido = { ok: false, erro: 'O arquivo está corrompido ou incompleto: não foi possível ler o conteúdo. Baixe a cópia de novo no aparelho de origem.' };
+    if (!pareceJSON(comeco)) {
+      if (arq.size > TAMANHO_MAX_CSV) return { ok: false, erro: 'Planilha muito grande (máximo de 300 MB). Para cópias maiores use o arquivo .json, que não tem limite.' };
+      return lerCSV((await arq.text()).replace(/^\uFEFF/, ''));
+    }
     let obj;
-    try { obj = JSON.parse(texto); } catch { return { ok: false, erro: 'O arquivo está corrompido ou incompleto: não foi possível ler o conteúdo. Baixe a cópia de novo no aparelho de origem.' }; }
+    if (aosPedacos || arq.size > LIMITE_LEITURA_DIRETA) {
+      try { obj = await lerJSONAosPedacos(arq, progresso); } catch { return corrompido; }
+    } else {
+      const texto = (await arq.text()).replace(/^\uFEFF/, '');
+      try { obj = JSON.parse(texto); } catch { return corrompido; }
+      if (progresso) progresso(1);
+    }
     if (!obj || typeof obj !== 'object') return { ok: false, erro: 'Arquivo não reconhecido. Use uma cópia exportada pelo Proficiency Study.' };
     if (!Array.isArray(obj) && obj.app && obj.app !== A.APP && !(obj.dados && obj.dados.app === A.APP)) return { ok: false, erro: `Este arquivo é de outro aplicativo (${String(obj.app).slice(0, 30)}), não do Proficiency Study.` };
     const norm = normalizarBackup(obj); obj = norm.obj;
@@ -170,7 +266,8 @@ export function lerCSV(texto) {
 
 /* ---------- Prévia detalhada ---------- */
 const CAMPOS = ['data', 'materia', 'minutos', 'inicio', 'foco', 'obs'];
-const igual = (a, b) => CAMPOS.every((k) => String(a[k] ?? '') === String(b[k] ?? ''));
+// Anotações longas ficam só com o começo na memória: para elas compara pela "impressão digital" do texto inteiro.
+const igual = (a, b) => (a.obsLonga || b.obsLonga ? A.sessoesIguais(a, b) : CAMPOS.every((k) => String(a[k] ?? '') === String(b[k] ?? '')));
 
 /** Compara o arquivo com o que já está no navegador. */
 export function detalharImportacao(an) {

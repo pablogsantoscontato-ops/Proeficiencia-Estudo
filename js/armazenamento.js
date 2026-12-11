@@ -148,6 +148,9 @@ function falhaGravar(e) {
   console.error('Falha ao gravar no banco', e);
   window.dispatchEvent(new CustomEvent('proficiency:erro-gravar', { detail: String(e && e.message || e) }));
 }
+let gravacoes = Promise.resolve(), gravacaoFalhou = false;
+/** Espera o banco terminar de gravar tudo (usado ao restaurar cópias grandes). true = deu certo. */
+export async function aguardarGravacao() { await gravacoes; const ok = !gravacaoFalhou; gravacaoFalhou = false; return ok; }
 function salvarRegistros(lista, { limpar = false } = {}) {
   // garantia final: nunca gravar duas sessões com o mesmo ID
   const ids = new Set();
@@ -164,7 +167,8 @@ function salvarRegistros(lista, { limpar = false } = {}) {
       antes.delete(r.id);
     }
     // sessões apagadas: a anotação longa fica guardada até a próxima abertura do site (permite "Desfazer")
-    BD.gravar({ por, tirar: [...antes.keys()], notas, tirarNotas, limpar }).catch(falhaGravar);
+    const g = BD.gravar({ por, tirar: [...antes.keys()], notas, tirarNotas, limpar }).catch((e) => { falhaGravar(e); throw e; });
+    gravacoes = gravacoes.then(() => g).catch(() => { gravacaoFalhou = true; });
     cacheRegistros = lista;
     notificar('registros');
     return true;
@@ -561,7 +565,7 @@ export function analisarBackup(obj) {
   if (!obj || typeof obj !== 'object' || !Array.isArray(obj.registros)) {
     return { ok: false, erro: 'Arquivo não reconhecido. Use uma cópia exportada pelo Proficiency Study.' };
   }
-  if (obj.registros.length > 200000) return { ok: false, erro: 'O arquivo tem registros demais para ser lido com segurança.' };
+  if (obj.registros.length > 2000000) return { ok: false, erro: 'O arquivo tem mais de 2 milhões de sessões, mais do que o navegador consegue guardar com segurança.' };
   const validos = [], rejeitados = [];
   const ids = new Set(); const porDia = new Map();
   obj.registros.forEach((r, i) => {

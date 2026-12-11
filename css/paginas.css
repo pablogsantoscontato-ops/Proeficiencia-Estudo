@@ -856,3 +856,9 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .c-extra input[type=range] { flex: 1 1 160px; min-width: 0; height: 32px; accent-color: var(--marca, #e5484d); }
 .c-vol-num { min-width: 3.2em; text-align: right; }
 #c-ant button, .c-som-linha .segmentos button { white-space: normal; }
+
+/* Leitura de cópia grande: barra de progresso */
+.imp-progresso { margin-top: 12px; }
+.imp-progresso .barra { height: 12px; margin: 8px 0; }
+.imp-progresso .barra-valor { transition: width .2s; }
+.imp-salvando { font-weight: 600; margin-top: 8px; }

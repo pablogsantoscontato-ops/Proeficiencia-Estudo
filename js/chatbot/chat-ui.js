@@ -47,7 +47,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
       m.botoes.forEach((b, i) => {
         const bt = document.createElement('button');
         bt.type = 'button';
-        bt.className = 'btn ' + (b.tipo === 'sim' ? 'btn-sim' : b.tipo === 'nao' ? 'btn-nao' : 'btn-opcao');
+        bt.className = 'btn ' + (b.tipo === 'sim' ? 'btn-sim' : b.tipo === 'nao' ? 'btn-nao' : 'btn-opcao') + (b.rotulo.length > 22 || ['duvida', 'categoria'].includes(b.tipo) ? ' btn-largo' : '');
         bt.textContent = b.rotulo;
         bt.disabled = !!m.usado;
         bt.addEventListener('click', () => { bx.querySelectorAll('button').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });

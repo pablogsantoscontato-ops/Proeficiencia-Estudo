@@ -135,6 +135,7 @@ export const AJUDA = [
   /* ---------- Lumi ---------- */
   { id: 'assistente', cat: 'assistente', t: 'Como conversar com a Lumi', intro: 'A Lumi lê seus registros e responde na hora, direto com os seus números. Funciona no seu navegador, sem internet e sem IA externa.',
     passos: [
+      'Dúvidas sobre o site: escreva do seu jeito ("a letra está pequena", "como passo meus dados pro celular novo?"). A Lumi reconhece as palavras-chave e pergunta "Sua dúvida é esta?". Toque em "Sim, é isso" ou em "Não, é outra dúvida" para escolher numa lista de assuntos. Escrever "tenho uma dúvida" também mostra a lista.',
       'Perguntas: "estudei bem essa semana?", "quanto estudei de inglês no mês?", "qual matéria eu mais estudei?", "como está minha sequência?", "estou sendo consistente?", "o que devo estudar agora?", "qual foi meu melhor dia?", "em que horário eu mais estudo?".',
       'Registrar: "estudei 1h30 de inglês hoje", "fiz 45 min de matemática ontem sobre frações".',
       'Metas: "mudar minha meta para 2h", "meta de tecnologia 45 min". Matérias: "adicionar matéria física".',
@@ -153,7 +154,7 @@ export const AJUDA = [
     passos: [
       'Em Configurações → Cópia de segurança, toque em "Baixar cópia dos meus dados" (arquivo .json com tudo).',
       'A planilha (.csv) abre no Excel ou Google Planilhas e também pode ser importada de volta.',
-      'Para restaurar, arraste o arquivo na área "Restaurar uma cópia" ou toque para escolher.',
+      'Para restaurar, arraste o arquivo na área "Restaurar uma cópia" ou toque para escolher. Cópias de qualquer tamanho são lidas aos pedaços, com uma barrinha de andamento; espere chegar a 100% e não feche a página.',
       'Antes de mudar algo, o site mostra: quantas sessões, período, tempo total, quantas são novas, iguais ou editadas, e linhas com problema.',
       'Escolha "Juntar com meus dados" (não duplica sessões iguais) ou "Substituir tudo" (pede confirmação).',
     ],
@@ -170,7 +171,7 @@ export const AJUDA = [
   { id: 'grafico-vazio', cat: 'problemas', t: 'O gráfico está vazio ou pequeno', intro: 'Gráficos mostram apenas o período e a matéria escolhidos.',
     passos: ['Confira o período (ex.: "7 dias" só mostra a última semana) e o filtro de matéria.', 'Com até 3 dias de dados, o gráfico fica menor de propósito.', 'O gráfico de horários precisa do "Começou às" nas sessões.'] },
   { id: 'importar-erro', cat: 'problemas', t: 'O arquivo não foi aceito na restauração', intro: 'O site só aceita arquivos do próprio Proficiency Study.',
-    passos: ['Use o .json de "Baixar cópia dos meus dados" ou o .csv de "Baixar planilha".', 'Se editou a planilha, mantenha as colunas Data, Matéria e Minutos e as datas no formato dd/mm/aaaa.', 'Arquivos acima de 15 MB não são aceitos.'] },
+    passos: ['Use o .json de "Baixar cópia dos meus dados" ou o .csv de "Baixar planilha".', 'Se editou a planilha, mantenha as colunas Data, Matéria e Minutos e as datas no formato dd/mm/aaaa.', 'Não há limite de tamanho para a cópia .json (muitos anos de estudo cabem): arquivos grandes só demoram mais, e uma barrinha mostra o andamento. A planilha .csv vai até 300 MB.', 'Se o arquivo chegou cortado (download interrompido), o site avisa: baixe a cópia de novo no aparelho de origem.'] },
   { id: 'timer-parou', cat: 'problemas', t: 'O timer não tocou ou não registrou', intro: 'Alguns celulares economizam bateria e pausam a página.',
     passos: ['O tempo é calculado pelo relógio: ao voltar para o site, o bloco é concluído e registrado na hora.', 'Confira se "Registrar automaticamente" está ligado e se escolheu a matéria.', 'O som precisa de um toque em COMEÇAR para ser liberado no celular.'] },
   { id: 'atalhos', cat: 'problemas', t: 'Atalhos de teclado (computador)', intro: 'Navegue mais rápido pelo teclado.',

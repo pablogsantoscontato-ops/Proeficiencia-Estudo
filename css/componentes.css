@@ -287,6 +287,8 @@ mark { background: rgba(240, 180, 76, .35); color: inherit; border-radius: 4px; 
 .msg-bot .msg-corpo { background: var(--card-2); border: 1px solid var(--borda); border-bottom-left-radius: 6px; }
 .msg-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .msg-botoes .btn { min-height: 40px; padding: 0 16px; font-size: .85rem; white-space: normal; text-align: left; line-height: 1.25; }
+/* Opções de dúvida (lista): uma por linha, largura toda, fáceis de tocar */
+.msg-botoes .btn-largo { flex: 1 1 100%; justify-content: flex-start; min-height: 48px; padding: 10px 16px; font-size: .9rem; }
 .btn-sim { background: var(--roxo); color: var(--sobre-marca); min-width: 84px; }
 .btn-nao { background: transparent; border-color: var(--borda-2); color: var(--texto); min-width: 84px; }
 .btn-opcao { background: var(--card-solido); border-color: var(--borda-2); color: var(--texto); }

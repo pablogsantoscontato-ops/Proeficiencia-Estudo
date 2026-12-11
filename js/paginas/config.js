@@ -231,8 +231,9 @@ export function montar(el) {
 
   const rel = $('#relatorio', el), zona = $('#zona-arq', el);
   async function processarArquivo(arq) {
-    rel.innerHTML = '<p class="mini">Lendo arquivo…</p>';
-    const r = await B.lerArquivo(arq);
+    const mb = (arq.size / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    rel.innerHTML = `<div class="imp-progresso" role="status" aria-live="polite"><p class="mini">Lendo o arquivo (${mb} MB)… <b id="imp-pct">0%</b></p><div class="barra"><div class="barra-valor" id="imp-barra"></div></div>${arq.size > 40 * 1048576 ? '<p class="mini">Arquivo grande: pode levar um pouco. Não feche a página.</p>' : ''}</div>`;
+    const r = await B.lerArquivo(arq, { progresso: (f) => { const p = Math.round(f * 100); const b = $('#imp-barra', el), t = $('#imp-pct', el); if (b) b.style.width = p + '%'; if (t) t.textContent = p + '%'; } });
     if (!r.ok) { rel.innerHTML = `<div class="erros" style="margin-top:12px">${esc(r.erro)}</div>`; return; }
     const an = r.analise;
     const d = B.detalharImportacao(an);
@@ -248,7 +249,7 @@ export function montar(el) {
     if (an.chat && Array.isArray(an.chat.mensagens) && an.chat.mensagens.length) extras.push(`Conversa com a Lumi (${pl(an.chat.mensagens.length, 'mensagem', 'mensagens')})`);
     const listaDif = d.diferentes.slice(0, 5).map((x) => `<li><b>${D.fmtData(x.arquivo.data)}</b> · ${esc(x.arquivo.materia)}: aqui ${D.fmtDur(x.atual.minutos)} · no arquivo ${D.fmtDur(x.arquivo.minutos)}</li>`).join('');
     rel.innerHTML = `<div class="relatorio imp">
-      <div class="imp-cab">${icone(an.formato === 'csv' ? 'estatisticas' : 'dados')}<div><b>${esc(arq.name)}</b><small>${an.formato === 'csv' ? 'Planilha' : 'Cópia de segurança do Proficiency Study'}${quando ? ` · criada em ${quando}` : ''} · ${(arq.size / 1024).toFixed(1)} KB</small></div></div>
+      <div class="imp-cab">${icone(an.formato === 'csv' ? 'estatisticas' : 'dados')}<div><b>${esc(arq.name)}</b><small>${an.formato === 'csv' ? 'Planilha' : 'Cópia de segurança do Proficiency Study'}${quando ? ` · criada em ${quando}` : ''} · ${arq.size >= 1048576 ? mb + ' MB' : (arq.size / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' KB'}</small></div></div>
       ${an.aviso ? `<p class="aviso-info-txt">${icone('sobre')} ${esc(an.aviso)}</p>` : ''}
       ${d.total ? `<div class="imp-grade">
         <div><small>Sessões no arquivo</small><b>${d.total.toLocaleString('pt-BR')}</b></div>
@@ -274,9 +275,14 @@ export function montar(el) {
     rel.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', async () => {
       if (b.dataset.modo === 'cancelar') { rel.innerHTML = ''; return; }
       if (b.dataset.modo === 'substituir' && !(await confirmar({ titulo: 'Substituir seus dados?', texto: 'As sessões, matérias e metas atuais serão trocadas pelas do arquivo. Se quiser, baixe uma cópia antes.', ok: 'Substituir', perigo: true }))) return;
-      const ok = A.aplicarBackup(an, b.dataset.modo);
+      rel.querySelectorAll('[data-modo]').forEach((x) => { x.disabled = true; });
+      const st = document.createElement('p'); st.className = 'mini imp-salvando'; st.setAttribute('role', 'status');
+      st.textContent = 'Guardando os dados… não feche a página.'; rel.querySelector('.imp-escolha')?.append(st);
+      await new Promise((res) => setTimeout(res, 30));
+      let ok = A.aplicarBackup(an, b.dataset.modo);
+      if (ok) ok = await A.aguardarGravacao(); // espera o banco do navegador terminar de gravar
       (await import('../chatbot/motor.js')).recarregarHistorico();
-      if (!ok) { aviso('Não foi possível salvar tudo: o armazenamento do navegador está cheio.', 'erro'); return; }
+      if (!ok) { st.remove(); rel.querySelectorAll('[data-modo]').forEach((x) => { x.disabled = false; }); aviso('Não foi possível salvar tudo: o armazenamento do navegador está cheio.', 'erro'); return; }
       aviso(b.dataset.modo === 'mesclar' ? `Pronto: ${pl(d.novas.length + d.diferentes.length, 'sessão adicionada ou atualizada', 'sessões adicionadas ou atualizadas')}.` : 'Cópia restaurada com sucesso.'); render();
     }));
   }

@@ -8,6 +8,7 @@ import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, materias, lerBruto, gravarBruto, removerBruto, prefs } from '../armazenamento.js';
 import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto } from './acoes.js';
+import { acharDuvidas, duvida, duvidasDaCategoria, CATEGORIAS_DUVIDA, pareceDuvida } from './duvidas.js';
 
 /* ---------- Limites (fáceis de ajustar) ---------- */
 export const LIMITES = {
@@ -358,7 +359,7 @@ export function limparHistorico() {
 let seq = 0;
 function adicionar(de, texto, botoes) {
   const m = { id: 'm' + Date.now().toString(36) + (seq++), de, texto: String(texto), t: Date.now() };
-  if (botoes && botoes.length) { m.botoes = botoes.slice(0, 5); m.usado = false; }
+  if (botoes && botoes.length) { m.botoes = botoes.slice(0, 6); m.usado = false; }
   estado.mensagens.push(m);
   salvarHistorico();
   avisar('mensagem');
@@ -367,18 +368,53 @@ function adicionar(de, texto, botoes) {
 const nomeIntencao = (id) => (INTENCOES.find((i) => i.id === id) || {}).nome || id;
 function responder(id, ctx) { const r = gerarResposta(id, ctx); adicionar('bot', r.texto, r.botoes); }
 
+/* ---------- "É isso?": a Lumi confirma o que entendeu antes de responder ---------- */
+const NAO_E_ISSO = { rotulo: 'Não, é outra coisa', tipo: 'nao' };
 function perguntarQual(ids, ctx) {
-  const m = adicionar('bot', `Fiquei em dúvida. Você quer saber sobre: ${ids.map((i) => nomeIntencao(i).toLowerCase()).join(' ou ')}?`,
-    ids.map((id) => ({ rotulo: nomeIntencao(id), tipo: 'intencao', valor: id })).concat([{ rotulo: 'Nenhuma delas', tipo: 'nao' }]));
+  const [a, ...outras] = ids;
+  const ex = (INTENCOES.find((i) => i.id === a) || {}).exemplo;
+  const m = adicionar('bot', `Entendi que você quer saber: ${nomeIntencao(a)}${ex ? ` (por exemplo: "${ex}")` : ''}. É isso?`,
+    [{ rotulo: 'Sim, é isso', tipo: 'sim' }, ...outras.slice(0, 2).map((id) => ({ rotulo: `Não, é: ${nomeIntencao(id)}`, tipo: 'intencao', valor: id })), NAO_E_ISSO]);
   estado.pendente = { tipo: 'escolher', ctx, alternativas: ids, msg: m.id };
   salvarHistorico();
 }
+/** Dúvida de como usar o site: mostra a mais provável e pergunta se é ela. */
+function perguntarDuvida(ids) {
+  const [a, ...outras] = ids;
+  const m = adicionar('bot', `Sua dúvida é esta?
+"${duvida(a).p}"`,
+    [{ rotulo: 'Sim, é isso', tipo: 'sim' }, ...outras.slice(0, 2).map((id) => ({ rotulo: duvida(id).p, tipo: 'duvida', valor: id })), { rotulo: 'Não, é outra dúvida', tipo: 'nao' }]);
+  estado.pendente = { tipo: 'escolher', duvidas: true, alternativas: ids, msg: m.id };
+  salvarHistorico();
+}
+function responderDuvida(id) {
+  const d = duvida(id);
+  if (!d) return mostrarCategorias();
+  const botoes = [];
+  if (d.ir) botoes.push({ rotulo: d.ir[1], tipo: 'ir', valor: d.ir[0] });
+  if (d.ajuda) botoes.push({ rotulo: 'Ver explicação completa', tipo: 'ir', valor: `ajuda?topico=${d.ajuda}` });
+  botoes.push({ rotulo: 'Tenho outra dúvida', tipo: 'categorias' });
+  adicionar('bot', `${d.p}
+
+${d.r}`, botoes);
+}
+function mostrarCategorias(texto = 'Claro! Sobre o que é a sua dúvida? Toque em um assunto:') {
+  estado.pendente = null;
+  adicionar('bot', texto, CATEGORIAS_DUVIDA.map((c) => ({ rotulo: c.nome, tipo: 'categoria', valor: c.id })));
+}
+function mostrarCategoria(cat) {
+  const c = CATEGORIAS_DUVIDA.find((x) => x.id === cat);
+  const lista = duvidasDaCategoria(cat);
+  if (!c || !lista.length) return mostrarCategorias();
+  adicionar('bot', `${c.nome}. Qual é a sua dúvida?`, lista.slice(0, 5).map((d) => ({ rotulo: d.p, tipo: 'duvida', valor: d.id })).concat([{ rotulo: 'Outro assunto', tipo: 'categorias' }]));
+}
 function exemplos() {
-  return sug('Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que devo estudar agora?', 'O que você sabe fazer?');
+  return sug('Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que devo estudar agora?', 'O que você sabe fazer?');
 }
 function naoEntendi() {
   estado.pendente = null;
-  adicionar('bot', 'Hmm, não entendi essa. 🦉 Posso analisar seus estudos ("estudei bem essa semana?", "quanto estudei de inglês no mês?"), registrar ("estudei 45 min de matemática ontem"), mudar metas, iniciar o timer de foco e dar dicas de estudo. Tente uma destas:', exemplos());
+  adicionar('bot', 'Hmm, não entendi essa. 🦉 Se é uma dúvida sobre o site, toque em "Escolher minha dúvida" que eu mostro uma lista. Eu também analiso seus estudos ("estudei bem essa semana?") e anoto ("estudei 45 min de matemática ontem").',
+    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...sug('Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que você sabe fazer?')]);
 }
 function marcarUsado(msgId) {
   const m = estado.mensagens.find((x) => x.id === msgId);
@@ -390,7 +426,7 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   const p = estado.pendente;
   if (!p) return false;
   const ehSim = SIM.includes(n) || /^(salvar|salva|pode salvar|confirmo|confirmar|pode|manda|baixar|apagar|apaga|mudar|substituir|salvar meta|mudar meta)$/.test(n);
-  const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter|nenhuma|nenhuma delas)$/.test(n);
+  const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter|nenhuma|nenhuma delas|nao e|nao e essa|e outra|outra|outra duvida|e outra duvida|nao e outra|nao e outra coisa|nao e outra duvida)$/.test(n);
   if (!viaBotao && !ehSim && !ehNao) return false;
   marcarUsado(p.msg);
   estado.pendente = null;
@@ -399,8 +435,11 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
     else adicionar('bot', 'Tudo bem, não mudei nada.');
     return true;
   }
-  if (ehNao) { adicionar('bot', 'Sem problemas! Me pergunte de outro jeito ou escolha um exemplo:', exemplos()); return true; }
-  if (p.tipo === 'escolher' && ehSim && p.alternativas && p.alternativas[0]) { responder(p.alternativas[0], p.ctx); return true; }
+  if (ehNao) { mostrarCategorias('Sem problemas! Escreva de outro jeito, ou toque no assunto da sua dúvida:'); return true; }
+  if (p.tipo === 'escolher' && ehSim && p.alternativas && p.alternativas[0]) {
+    if (p.duvidas) responderDuvida(p.alternativas[0]); else responder(p.alternativas[0], p.ctx);
+    return true;
+  }
   return true;
 }
 
@@ -462,10 +501,23 @@ async function processar(texto) {
   if (await tratarRespostaConfirmacao(n, false)) return;
   if (estado.pendente) marcarUsado(estado.pendente.msg);
   estado.pendente = null;
-  const cmd = detectarComando(n, texto);
-  if (cmd && (await aplicarComando(cmd))) return;
+  // Pedido de ajuda sem dizer qual: mostra os assuntos.
+  if (/^(tenho uma duvida|tenho duvida|uma duvida|duvida|duvidas|ajuda|me ajuda|me ajude|socorro|preciso de ajuda|nao sei usar|nao sei mexer|como usa|como usar|como usar o site|como funciona|como funciona o site)$/.test(n)) return mostrarCategorias();
+  const duvidas = acharDuvidas(n);
+  // "Como ligar o timer?" é uma dúvida, não uma ordem: perguntas começando assim não viram comando.
+  const perguntaComo = /^(como|onde|cade|nao consigo|nao sei|nao acho|por que|porque|pq|o que e|oque e)\b/.test(n);
+  if (!(perguntaComo && duvidas.length)) {
+    const cmd = detectarComando(n, texto);
+    if (cmd && (await aplicarComando(cmd))) return;
+  }
   const r = id.ranking;
   const ctx = { n, materia: id.materia };
+  // Dúvida sobre como usar o site: confirma qual é antes de responder.
+  if (duvidas.length) {
+    const topo = r.length ? r[0] : null;
+    const ehDuvida = !topo || topo.id === 'site' || (pareceDuvida(n) && duvidas[0].pontos >= topo.pontos - 1) || duvidas[0].pontos > topo.pontos + 1.5;
+    if (ehDuvida) return perguntarDuvida(duvidas.filter((x) => x.pontos >= Math.max(1.2, duvidas[0].pontos * 0.45)).slice(0, 3).map((x) => x.id));
+  }
   if (!r.length) {
     if (id.ehAgradecimento) return void adicionar('bot', 'Por nada! Bons estudos — estou aqui quando precisar. 🦉');
     if (id.ehSaudacao) {
@@ -477,7 +529,9 @@ async function processar(texto) {
     }
     return naoEntendi();
   }
-  if (r.length > 1 && r[0].pontos - r[1].pontos < 0.6 && r[0].pontos < 5) return perguntarQual(r.slice(0, 3).map((x) => x.id), ctx);
+  // Pergunta clara (frase reconhecida) → responde direto. Só palavras soltas ou empate → pergunta "É isso?".
+  const claro = r[0].pontos >= 3.5 && (r.length === 1 || r[0].pontos - r[1].pontos >= 0.6);
+  if (!claro) return perguntarQual(r.slice(0, 3).map((x) => x.id), ctx);
   responder(r[0].id, ctx);
 }
 
@@ -516,6 +570,15 @@ export function clicarBotao(msgId, indice) {
     } else if (b.tipo === 'ir') {
       adicionar('bot', 'Abrindo…');
       irPara(String(b.valor || 'dashboard'));
+    } else if (b.tipo === 'duvida') {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      responderDuvida(b.valor);
+    } else if (b.tipo === 'categoria') {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      mostrarCategoria(b.valor);
+    } else if (b.tipo === 'categorias') {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      mostrarCategorias();
     } else if (b.tipo === 'intencao') {
       const ctx = estado.pendente ? estado.pendente.ctx : {};
       estado.pendente = null;
@@ -527,4 +590,4 @@ export function clicarBotao(msgId, indice) {
   });
 }
 
-export const SUGESTOES = ['Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que devo estudar agora?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Iniciar foco', 'O que você sabe fazer?'];
+export const SUGESTOES = ['Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que devo estudar agora?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Iniciar foco', 'O que você sabe fazer?'];
