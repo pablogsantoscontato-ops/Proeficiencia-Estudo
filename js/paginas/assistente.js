@@ -12,7 +12,7 @@ export function montar(el, params) {
   el.innerHTML = `
   <div class="cab-pagina cab-chat entra">
     <div class="cab-titulo"><span class="cab-mascote">${mascote(44)}</span><div><div class="cab-titulo"><h1>Lumi, a corujinha</h1>${botaoAjuda('assistente')}</div>
-    <p class="sub">Pergunte como vão seus estudos ou peça para ela fazer por você: registrar uma sessão, mudar metas, iniciar o timer de foco, baixar seus dados. Ela sempre confirma antes de alterar algo.</p></div></div>
+    <p class="sub">Pergunte como vão seus estudos ou peça para ela fazer por você: registrar uma sessão, mudar metas, iniciar o timer de foco, baixar a planilha. Ela sempre confirma antes de alterar algo.</p></div></div>
     <div class="cab-chat-acoes">
       ${oculto ? `<button class="btn btn-sec btn-peq" id="reativar">${icone('assistente')} Reativar Lumi flutuante</button>` : ''}
       <button class="btn btn-sec btn-peq" id="o-que-faz">O que ela sabe fazer?</button>

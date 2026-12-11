@@ -33,7 +33,7 @@ export function abrirBoasVindas() {
       <h2 id="bv-tit">Bem-vindo ao Proficiency Study</h2>
       <p class="modal-txt">Aqui você anota quanto tempo estudou e de qual matéria, e o site mostra seu progresso, sequências e metas.</p>
       <ul class="bv-lista">
-        <li>${icone('check')}<div><b>Sem cadastro e sem senha</b><span>Tudo fica guardado só neste aparelho.</span></div></li>
+        <li>${icone('check')}<div><b>Conta é opcional</b><span>Use sem cadastro, ou crie uma conta grátis para salvar tudo e ver em qualquer aparelho.</span></div></li>
         <li>${icone('check')}<div><b>Registrar leva 5 segundos</b><span>Ou use o timer de foco, que registra sozinho.</span></div></li>
       </ul>
       <div class="bv-acoes">

@@ -19,7 +19,8 @@ export const PAGINAS_CHAT = [
   { id: 'dicas', nome: 'Técnicas de estudo', termos: ['dica', 'tecnica'] },
   { id: 'ajuda', nome: 'Ajuda', termos: ['ajuda', 'tutorial', 'manual'] },
   { id: 'sobre', nome: 'Sobre', termos: ['sobre', 'credito'] },
-  { id: 'config', nome: 'Configurações', termos: ['config', 'ajuste', 'preferencia', 'backup', 'copia'] },
+  { id: 'config', nome: 'Configurações', termos: ['config', 'ajuste', 'preferencia'] },
+  { id: 'conta', nome: 'Minha conta', termos: ['conta', 'login', 'entrar', 'cadastro'] },
 ];
 
 const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
@@ -124,11 +125,14 @@ export function detectarComando(n, original) {
   }
   if (/(pausar|pausa|parar|para|pare)\s*(?:o |a )?(timer|foco|pomodoro|cronometro)/.test(n)) return { tipo: 'pausarTimer' };
 
-  // Backup / planilha
-  if (/(exportar|exporta|baixar|baixa|salvar|gerar|fazer|faz|quero)\s*(?:uma |um |a |o |os |meus |minha |minhas )?(copia|backup|planilha|csv|excel|dados|meus dados|registros)/.test(n) && !/importar|restaurar/.test(n)) {
-    return { tipo: 'exportar', planilha: /planilha|csv|excel/.test(n) };
+  // Planilha
+  if (/(exportar|exporta|baixar|baixa|gerar|quero)\s*(?:uma |um |a |o |os |minha |minhas )?(planilha|csv|excel)/.test(n)) return { tipo: 'exportar', planilha: true };
+  // Conta: entrar, criar conta, salvar os dados, levar para outro aparelho
+  if (/\b(login|logar|entrar na (minha )?conta|fazer login|criar (uma )?conta|cadastrar|cadastro|me cadastrar|minha conta|sair da conta)\b/.test(n)
+    || /(salvar|guardar|nao perder|backup|copia|levar|passar|recuperar|restaurar)\b.*\b(dados|estudos|progresso|outro celular|outro computador|outro aparelho|celular novo|computador novo)\b/.test(n)
+    || /\b(backup|copia de seguranca)\b/.test(n)) {
+    return { tipo: 'ir', pagina: 'conta', texto: 'Com uma conta (grátis e opcional), seus estudos ficam salvos e aparecem em qualquer celular ou computador: é só entrar com o mesmo e-mail. Não precisa baixar cópia nem arquivo. Abrindo a página da conta…' };
   }
-  if (/(importar|restaurar|recuperar)\s*(?:uma |um |a |o |meus )?(copia|backup|dados|planilha)/.test(n)) return { tipo: 'ir', pagina: 'config', ancora: 'sec-backup', texto: 'Para restaurar, abra Configurações → "Cópia de segurança" e escolha o arquivo .json ou .csv. Antes de mudar qualquer coisa, o site mostra o que tem no arquivo. Abrindo…' };
 
   // Tema
   const mTema = /(?:modo|tema|fundo)\s*(escuro|claro|noturno|branco|preto)/.exec(n) || /(escurecer|clarear|escurece|clareia)/.exec(n);
@@ -201,8 +205,8 @@ export function prepararComando(cmd) {
     case 'exportar':
       if (cmd.planilha && !registros().length) return { texto: 'Ainda não há sessões registradas para montar a planilha.' };
       return {
-        texto: cmd.planilha ? 'Posso baixar uma planilha com todas as suas sessões (abre no Excel ou no Google Planilhas).' : 'Posso baixar uma cópia de segurança com todos os seus dados (sessões, matérias, metas, preferências e esta conversa). Quer baixar agora?',
-        confirmar: { acao: cmd.planilha ? 'csv' : 'backup', dados: {} }, rotuloSim: 'Baixar', rotuloNao: 'Agora não',
+        texto: 'Posso baixar uma planilha com todas as suas sessões (abre no Excel ou no Google Planilhas). Quer baixar agora?',
+        confirmar: { acao: 'csv', dados: {} }, rotuloSim: 'Baixar', rotuloNao: 'Agora não',
       };
     case 'tema':
       salvarPrefs({ tema: cmd.tema });
@@ -214,7 +218,7 @@ export function prepararComando(cmd) {
     }
     case 'ir': return { texto: cmd.texto, navegar: cmd.pagina, ancora: cmd.ancora };
     case 'capacidades': return {
-      texto: 'Eu analiso seus estudos e também faço coisas por você:\n• Responder: "estudei bem essa semana?", "quanto estudei de inglês no mês?", "qual matéria mais estudei?", "como está minha sequência?", "o que estudar agora?"\n• Registrar: "estudei 1h30 de inglês hoje"\n• Metas: "mudar minha meta para 2h", "meta de tecnologia 45 min"\n• Timer: "iniciar foco de inglês"\n• Dados: baixar cópia ou planilha, apagar a última sessão, mudar o tema.\nSempre peço confirmação antes de mudar seus dados.',
+      texto: 'Eu analiso seus estudos e também faço coisas por você:\n• Responder: "estudei bem essa semana?", "quanto estudei de inglês no mês?", "qual matéria mais estudei?", "como está minha sequência?", "o que estudar agora?"\n• Registrar: "estudei 1h30 de inglês hoje"\n• Metas: "mudar minha meta para 2h", "meta de tecnologia 45 min"\n• Timer: "iniciar foco de inglês"\n• Conta e dados: abrir a sua conta, baixar a planilha, apagar a última sessão, mudar o tema.\nSempre peço confirmação antes de mudar seus dados.',
       botoes: [
         { rotulo: 'Estudei bem essa semana?', tipo: 'sugestao', valor: 'Estudei bem essa semana?' },
         { rotulo: 'O que estudar agora?', tipo: 'sugestao', valor: 'O que devo estudar agora?' },
@@ -267,13 +271,9 @@ export async function executarAcao(acao, dados) {
       salvarMaterias(materias().filter((m) => sem(m.nome) !== sem(dados.nome)));
       return { texto: `Removi ${dados.nome} da lista de matérias.` };
     }
-    case 'backup': {
-      const { baixarBackup } = await import('../backup.js');
-      return { texto: `Baixei o arquivo ${await baixarBackup()}. Para restaurar, vá em Configurações → Cópia de segurança.` };
-    }
     case 'csv': {
-      const { baixarCSV } = await import('../backup.js');
-      return { texto: `Baixei a planilha ${await baixarCSV()}.` };
+      const { baixarPlanilha } = await import('../planilha.js');
+      return { texto: `Baixei a planilha ${await baixarPlanilha()}.` };
     }
     case 'tema': salvarPrefs({ tema: dados.tema }); return { texto: `Voltei para o modo ${dados.tema}.` };
     case 'nome': salvarPrefs({ nome: dados.nome }); return { texto: `Certo, voltei a te chamar de ${dados.nome}.` };

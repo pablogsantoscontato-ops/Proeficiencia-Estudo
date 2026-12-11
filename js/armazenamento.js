@@ -26,7 +26,7 @@ export const MAX_MATERIAS = 40;
 export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', ensino: 'escola', lembretes: true, somLembrete: true, antecedencia: 1, volTimer: 50, volAviso: 50, semestre1: 2, semestre2: 8, mediaAprovacao: 6, adosPorSemestre: 4, adoPontos: false, mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
+export const PREFS_PADRAO = { lembreteConta: 7, nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', ensino: 'escola', lembretes: true, somLembrete: true, antecedencia: 1, volTimer: 50, volAviso: 50, semestre1: 2, semestre2: 8, mediaAprovacao: 6, adosPorSemestre: 4, adoPontos: false, mascote: true, boasVindas: false };
 export const TAMANHOS_TEXTO = { normal: 'Normal', grande: 'Grande', enorme: 'Muito grande' };
 export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
 export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
@@ -51,8 +51,93 @@ function ler(chave, padrao) {
   try { const v = localStorage.getItem(PREFIXO + chave); return v ? JSON.parse(v) : padrao; } catch { return padrao; }
 }
 function gravar(chave, valor) {
-  try { localStorage.setItem(PREFIXO + chave, JSON.stringify(valor)); return true; }
+  try { localStorage.setItem(PREFIXO + chave, JSON.stringify(valor)); }
   catch (e) { console.warn('Falha ao salvar', chave, e); return false; }
+  if (CHAVES_CONTA.includes(chave)) avisarGravacao({ tipo: 'ajuste', chave });
+  return true;
+}
+
+/* ---------- Ligação com a conta (js/nuvem.js) ----------
+   Toda mudança feita aqui é avisada para ser enviada à conta da pessoa.
+   O que chega da conta é aplicado em silêncio (não volta a ser enviado). */
+export const CHAVES_CONTA = ['metas', 'prefs', 'materias', 'provas', 'foco', 'dicas'];
+/* Preferências que são do aparelho, não da pessoa (não vão para a conta). */
+const PREFS_DO_APARELHO = ['boasVindas', 'contaLembradaEm', 'lembreteConta'];
+const ouvintesGravacao = new Set();
+let silencio = 0;
+export function aoGravarLocal(fn) { ouvintesGravacao.add(fn); }
+function avisarGravacao(info) { if (!silencio) ouvintesGravacao.forEach((fn) => { try { fn(info); } catch (e) { console.error(e); } }); }
+function emSilencio(fn) { silencio++; try { return fn(); } finally { silencio--; } }
+export const temAjusteLocal = (k) => lerBruto(k) !== null;
+/** Valor de um ajuste para guardar na conta. */
+export function valorParaConta(k) {
+  const v = ler(k, null);
+  if (k === 'prefs' && v && typeof v === 'object') { const c = { ...v }; PREFS_DO_APARELHO.forEach((x) => delete c[x]); return c; }
+  return v;
+}
+/** Aplica ajustes vindos da conta. Com {juntar}, listas (matérias, provas) são somadas às deste aparelho.
+    Retorna as chaves que mudaram ao juntar (precisam voltar para a conta). */
+export function aplicarAjustesDaConta(recebidos, { juntar = false } = {}) {
+  const juntadas = [];
+  emSilencio(() => {
+    for (const [k, valor] of Object.entries(recebidos)) {
+      if (!CHAVES_CONTA.includes(k)) continue;
+      if (k === 'prefs') {
+        const local = ler('prefs', {}) || {};
+        const aparelho = {}; PREFS_DO_APARELHO.forEach((x) => { if (x in local) aparelho[x] = local[x]; });
+        gravar('prefs', { ...(valor && typeof valor === 'object' ? valor : {}), ...aparelho });
+        continue;
+      }
+      if (juntar && k === 'materias' && Array.isArray(valor)) {
+        const local = ler('materias', null);
+        const lista = valor.slice(); const vistos = new Set(lista.map((m) => chaveMateria(m && m.nome)));
+        let extra = 0;
+        if (Array.isArray(local)) local.forEach((m) => { if (m && !vistos.has(chaveMateria(m.nome)) && lista.length < MAX_MATERIAS) { lista.push(m); vistos.add(chaveMateria(m.nome)); extra++; } });
+        gravar('materias', lista); if (extra) juntadas.push(k);
+        continue;
+      }
+      if (juntar && k === 'provas' && Array.isArray(valor)) {
+        const local = ler('provas', []);
+        const lista = valor.slice(); const vistos = new Set(lista.flatMap((x) => [x.id, assinaturaProva(x)]));
+        let extra = 0;
+        if (Array.isArray(local)) local.forEach((x) => { if (x && !vistos.has(x.id) && !vistos.has(assinaturaProva(x))) { lista.push(x); vistos.add(x.id); extra++; } });
+        gravar('provas', lista.slice(-MAX_PROVAS)); if (extra) juntadas.push(k);
+        continue;
+      }
+      gravar(k, valor);
+    }
+  });
+  notificar('tudo');
+  return juntadas;
+}
+/** Aplica sessões vindas da conta (novas, editadas e apagadas). */
+export function aplicarSessoesDaConta(vivas, apagadas) {
+  if (!vivas.length && !apagadas.length) return;
+  const porId = new Map(registros().map((r) => [r.id, r]));
+  for (const id of apagadas) porId.delete(id);
+  for (const r of vivas) { const v = validarRegistro(r, { manterId: true }); if (v.ok) porId.set(v.registro.id, v.registro); }
+  emSilencio(() => salvarRegistros([...porId.values()]));
+  emSilencio(() => [...new Set(vivas.map((r) => r.materia))].forEach((m) => garantirMateria(m, true)));
+}
+/** Tira sessões só deste aparelho (repetidas de uma que já está na conta). */
+export function removerSemEnviar(ids) {
+  const alvo = new Set(ids);
+  emSilencio(() => salvarRegistros(registros().filter((r) => !alvo.has(r.id))));
+}
+/** Chave de "sessão igual" (dia, matéria, tempo, horário, concentração e anotação). */
+export const chaveSessao = (r) => `${assinatura(r)}|${r.foco || ''}|${chaveObs(r)}`;
+/** Ao sair da conta: os estudos saem deste aparelho (continuam na conta). Tema e tamanho do texto ficam. */
+export function limparAparelho() {
+  const p = prefs();
+  const visuais = { tema: p.tema, texto: p.texto, animacoes: p.animacoes, boasVindas: true, lembreteConta: p.lembreteConta, contaLembradaEm: new Date().toISOString() };
+  try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIXO)).forEach((k) => localStorage.removeItem(k)); } catch { /* ignora */ }
+  let espera = Promise.resolve();
+  emSilencio(() => {
+    gravar('prefs', visuais);
+    if (BD.aberto()) { cacheRegistros = []; espera = BD.gravar({ limpar: true }).catch(falhaGravar); } else cacheRegistros = null;
+  });
+  notificar('tudo');
+  return espera; // resolve quando o banco do aparelho terminou de limpar
 }
 /* ---------- Versão dos dados e migração ----------
    Se um dia o formato dos dados mudar: aumente VERSAO_DADOS e registre em
@@ -167,14 +252,21 @@ function salvarRegistros(lista, { limpar = false } = {}) {
       antes.delete(r.id);
     }
     // sessões apagadas: a anotação longa fica guardada até a próxima abertura do site (permite "Desfazer")
+    avisarGravacao({ tipo: 'sessoes', mudou: por.map((r) => r.id), tirou: [...antes.keys()] });
     const g = BD.gravar({ por, tirar: [...antes.keys()], notas, tirarNotas, limpar }).catch((e) => { falhaGravar(e); throw e; });
     gravacoes = gravacoes.then(() => g).catch(() => { gravacaoFalhou = true; });
     cacheRegistros = lista;
     notificar('registros');
     return true;
   }
+  const antigos = new Map((cacheRegistros || []).map((r) => [r.id, r]));
   const ok = gravar(CH.registros, lista);
-  if (ok) cacheRegistros = lista; else cacheRegistros = null;
+  if (ok) {
+    const mudou = lista.filter((r) => antigos.get(r.id) !== r).map((r) => r.id);
+    lista.forEach((r) => antigos.delete(r.id));
+    avisarGravacao({ tipo: 'sessoes', mudou, tirou: [...antigos.keys()] });
+    cacheRegistros = lista;
+  } else cacheRegistros = null;
   notificar('registros');
   return ok;
 }
@@ -539,18 +631,7 @@ export function renomearMateria(antigo, novo) {
   return mudou;
 }
 
-/* ---------- Backup ---------- */
-export async function exportarBackup() {
-  let chat = null;
-  try { chat = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { chat = null; }
-  return {
-    app: APP, versao: VERSAO_DADOS, exportadoEm: new Date().toISOString(),
-    formato: 'Cópia do Proficiency Study. Para restaurar: Configurações → Restaurar uma cópia.',
-    registros: await registrosCompletos(), provas: provas(), materias: materias(), metas: metas(), prefs: prefs(), foco: configFoco(), dicas: dicasPraticando(),
-    chat: chat && Array.isArray(chat.mensagens) ? { mensagens: chat.mensagens } : null,
-  };
-}
-
+/* ---------- Planilha ---------- */
 /** Planilha CSV (Excel / Google Planilhas). Separador ";" e BOM para acentos. */
 export async function exportarCSV() {
   const cab = ['Data', 'Matéria', 'Minutos', 'Horas', 'Início', 'Concentração (1-5)', 'Observações'];
@@ -560,26 +641,6 @@ export async function exportarCSV() {
   return '﻿' + [cab.join(';'), ...linhas].join('\r\n');
 }
 
-/** Valida um backup e retorna um relatório. */
-export function analisarBackup(obj) {
-  if (!obj || typeof obj !== 'object' || !Array.isArray(obj.registros)) {
-    return { ok: false, erro: 'Arquivo não reconhecido. Use uma cópia exportada pelo Proficiency Study.' };
-  }
-  if (obj.registros.length > 2000000) return { ok: false, erro: 'O arquivo tem mais de 2 milhões de sessões, mais do que o navegador consegue guardar com segurança.' };
-  const validos = [], rejeitados = [];
-  const ids = new Set(); const porDia = new Map();
-  obj.registros.forEach((r, i) => {
-    const v = validarRegistro(r, { manterId: true });
-    if (!v.ok) { rejeitados.push({ linha: i + 1, data: r && typeof r.data === 'string' ? r.data.slice(0, 12) : '', motivo: v.erros[0] }); return; }
-    if (ids.has(v.registro.id)) v.registro.id = novoId() + i;
-    const t = (porDia.get(v.registro.data) || 0) + v.registro.minutos;
-    if (t > MAX_DIA_MIN) { rejeitados.push({ linha: i + 1, data: v.registro.data, motivo: 'O dia passaria de 24 horas de estudo.' }); return; }
-    porDia.set(v.registro.data, t); ids.add(v.registro.id); validos.push(v.registro);
-  });
-  return { ok: true, validos, rejeitados, provas: Array.isArray(obj.provas) ? obj.provas.map((p) => validarProva(p)).filter((v) => v.ok).map((v) => v.prova) : null, metas: obj.metas, prefs: obj.prefs, dicas: obj.dicas, chat: obj.chat, materias: obj.materias, foco: obj.foco };
-}
-
-/** Assinatura de uma sessão para comparar arquivo x dados atuais. */
 /** Anotação para comparar: as longas ficam só com o começo na memória, então compara o começo. */
 // Sessões antigas sem impressão comparam pelo começo + marca própria, então nunca são dadas como iguais a uma nova.
 const chaveObs = (r) => { const o = (r.obs || '').trim(); return r.obsLonga ? 'L:' + (r.obsHash || 'antiga:' + o) : o.length > PREVIA_OBS ? 'L:' + impressaoTexto(o) : o; };
@@ -587,100 +648,16 @@ const chaveObs = (r) => { const o = (r.obs || '').trim(); return r.obsLonga ? 'L
 export const sessoesIguais = (a, b) => assinatura(a) === assinatura(b) && (a.foco || null) === (b.foco || null) && chaveObs(a) === chaveObs(b);
 export const assinatura = (r) => `${r.data}|${chaveMateria(r.materia)}|${r.minutos}|${r.inicio || ''}`;
 
-export function aplicarBackup(analise, modo = 'mesclar') {
-  let lista;
-  if (modo === 'substituir') lista = analise.validos.slice();
-  else {
-    lista = registros().slice();
-    const porId = new Map(lista.map((r, i) => [r.id, i]));
-    const sigs = new Set(lista.map(assinatura));
-    const porDia = new Map(); lista.forEach((r) => porDia.set(r.data, (porDia.get(r.data) || 0) + r.minutos));
-    for (const r of analise.validos) {
-      if (porId.has(r.id)) { const i = porId.get(r.id); porDia.set(r.data, (porDia.get(r.data) || 0) - lista[i].minutos); lista[i] = r; porDia.set(r.data, (porDia.get(r.data) || 0) + r.minutos); continue; }
-      if (sigs.has(assinatura(r))) continue;
-      const t = (porDia.get(r.data) || 0) + r.minutos;
-      if (t > MAX_DIA_MIN) continue;
-      porDia.set(r.data, t); lista.push(r); sigs.add(assinatura(r));
-    }
-  }
-  if (Array.isArray(analise.materias)) {
-    const atuais = modo === 'substituir' ? [] : materias();
-    const k = new Set(atuais.map((m) => chaveMateria(m.nome)));
-    analise.materias.forEach((m) => { if (m && !k.has(chaveMateria(m.nome))) { atuais.push(m); k.add(chaveMateria(m.nome)); } });
-    gravar(CH.materias, atuais); cacheMaterias();
-  }
-  if (Array.isArray(analise.provas)) {
-    const atuais = modo === 'substituir' ? [] : provas();
-    // A mesma prova (mesmo id ou mesmo dia/matéria/tipo) não entra duas vezes; se só a cópia tem a nota, a nota vem junto.
-    const porChave = new Map(); atuais.forEach((p) => { porChave.set('id:' + p.id, p); porChave.set(assinaturaProva(p), p); });
-    analise.provas.forEach((p) => {
-      const ja = porChave.get('id:' + p.id) || porChave.get(assinaturaProva(p));
-      if (ja) { if (ja.nota == null && p.nota != null) { ja.nota = p.nota; ja.notaMax = p.notaMax; ja.peso = p.peso; } if (p.feita) ja.feita = true; return; }
-      atuais.push(p); porChave.set('id:' + p.id, p); porChave.set(assinaturaProva(p), p);
-    });
-    gravar(CH.provas, atuais.slice(-MAX_PROVAS));
-  }
-  if (analise.metas && typeof analise.metas === 'object') salvarMetas({ ...metas(), ...analise.metas });
-  if (analise.foco && typeof analise.foco === 'object') salvarConfigFoco(analise.foco);
-  if (analise.prefs && typeof analise.prefs === 'object') {
-    const p = analise.prefs, novo = {};
-    if (typeof p.nome === 'string') novo.nome = limparTexto(p.nome, 40);
-    if (['escuro', 'claro', 'sistema'].includes(p.tema)) novo.tema = p.tema;
-    if (['normais', 'reduzidas', 'desligadas'].includes(p.animacoes)) novo.animacoes = p.animacoes;
-    if (p.texto in TAMANHOS_TEXTO) novo.texto = p.texto;
-    for (const k of ['semestre1', 'semestre2']) if (Number.isInteger(p[k]) && p[k] >= 1 && p[k] <= 12) novo[k] = p[k];
-    if (['escola', 'faculdade'].includes(p.ensino)) novo.ensino = p.ensino;
-    if (Number.isInteger(p.antecedencia) && p.antecedencia >= 0 && p.antecedencia <= 60) novo.antecedencia = p.antecedencia;
-    for (const k of ['volTimer', 'volAviso']) if (Number.isInteger(p[k]) && p[k] >= 0 && p[k] <= 100) novo[k] = p[k];
-    for (const k of ['lembretes', 'somLembrete', 'adoPontos']) if (typeof p[k] === 'boolean') novo[k] = p[k];
-    if (Number.isInteger(p.adosPorSemestre) && p.adosPorSemestre >= 0 && p.adosPorSemestre <= 20) novo.adosPorSemestre = p.adosPorSemestre;
-    if (typeof p.mediaAprovacao === 'number' && p.mediaAprovacao >= 0 && p.mediaAprovacao <= 10) novo.mediaAprovacao = p.mediaAprovacao;
-    if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
-    gravar(CH.prefs, { ...prefs(), ...novo, boasVindas: true });
-  }
-  if (Array.isArray(analise.dicas)) {
-    const set = new Set(modo === 'substituir' ? [] : dicasPraticando());
-    analise.dicas.filter((x) => typeof x === 'string' && x.length < 40).forEach((x) => set.add(x));
-    gravar(CH.dicas, [...set]);
-  }
-  if (analise.chat && Array.isArray(analise.chat.mensagens)) {
-    let atual = null;
-    try { atual = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { atual = null; }
-    const vazio = !atual || !Array.isArray(atual.mensagens) || !atual.mensagens.length;
-    if (modo === 'substituir' || vazio) {
-      const msgs = analise.chat.mensagens.filter((m) => m && typeof m.texto === 'string' && (m.de === 'user' || m.de === 'bot'))
-        .slice(-100).map((m) => ({ id: String(m.id || '').slice(0, 30) || 'm' + Math.random().toString(36).slice(2), de: m.de, texto: m.texto.slice(0, 800), t: Number(m.t) || Date.now() }));
-      gravar(CH.chat, { mensagens: msgs, pendente: null });
-    }
-  }
-  [...new Set(lista.map((r) => r.materia))].forEach((m) => garantirMateria(m, true));
-  const ok = salvarRegistros(lista);
-  notificar('tudo');
-  return ok;
-}
 function cacheMaterias() { /* matérias são lidas direto do armazenamento */ }
 
+/** Apaga todos os estudos e ajustes (neste aparelho; quem tem conta apaga na conta também — ver js/nuvem.js). */
 export function apagarTudo() {
-  Object.values(CH).forEach((c) => removerBruto(c));
-  removerBruto('registros-antigos');
-  if (BD.aberto()) { cacheRegistros = []; BD.gravar({ limpar: true }).catch(falhaGravar); } else cacheRegistros = null;
+  emSilencio(() => {
+    Object.values(CH).forEach((c) => removerBruto(c));
+    removerBruto('registros-antigos');
+    if (BD.aberto()) { cacheRegistros = []; BD.gravar({ limpar: true }).catch(falhaGravar); } else cacheRegistros = null;
+  });
   notificar('tudo');
-}
-
-export function usoArmazenamento() {
-  let bytes = 0;
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIXO)) bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
-    }
-  } catch { /* ignora */ }
-  return bytes;
-}
-/** Espaço total usado pelo site (banco + localStorage), quando o navegador informa. */
-export async function usoTotal() {
-  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e && e.usage) return e.usage; } } catch { /* ignora */ }
-  return usoArmazenamento();
 }
 
 export { lerData, lerHora };

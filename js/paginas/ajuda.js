@@ -13,8 +13,8 @@ export function montar(el, params) {
   <div id="busca"></div>`;
   const busca = criarBusca($('#busca', el), {
     itens: AJUDA, categorias: CATEGORIAS, porPagina: 30,
-    placeholder: 'Pesquise na ajuda (ex.: backup, editar, calendário)…',
-    sugestoes: ['registrar', 'backup', 'calendario', 'meta', 'assistente'],
+    placeholder: 'Pesquise na ajuda (ex.: conta, editar, calendário)…',
+    sugestoes: ['registrar', 'conta', 'calendario', 'meta', 'assistente'],
     textoDe: (a) => `${a.t} ${a.intro} ${a.passos.join(' ')} ${(a.campos || []).flat().join(' ')} ${a.exemplo || ''} ${nomeCat[a.cat]}`,
     renderItem: (a, termos) => itemSanfona({
       id: a.id, titulo: a.t, rotuloCat: nomeCat[a.cat], termos,

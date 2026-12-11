@@ -22,7 +22,7 @@ export const LIMITES = {
   ATRASO_DIGITANDO_MS: 550,
 };
 const CHAVE = 'chat';
-export const AVISO_MEDICO = 'A Lumi funciona só no seu navegador: lê seus registros e não envia nada para a internet.';
+export const AVISO_MEDICO = 'A Lumi funciona dentro do próprio site: lê seus registros e não manda sua conversa para nenhuma inteligência artificial externa.';
 
 /* ---------- Estado compartilhado (página e mascote usam o mesmo) ---------- */
 const estado = { mensagens: [], pendente: null, respondendo: false, envios: [] };
@@ -42,7 +42,7 @@ function carregar() {
   } catch { estado.mensagens = []; }
 }
 carregar();
-/** Relê o histórico salvo (usado depois de restaurar um backup). */
+/** Relê o histórico salvo. */
 export function recarregarHistorico() { carregar(); avisar('limpo'); }
 
 /* ---------- Normalização ---------- */
@@ -90,7 +90,7 @@ const INTENCOES = [
     palavras: ['dica', 'dicas', 'foco', 'focar', 'concentrar', 'procrastinar', 'procrastinacao', 'memorizar', 'tecnica', 'metodo', 'motivacao', 'desanimo', 'cansado', 'revisar', 'revisao'] },
   { id: 'site', nome: 'Como usar o site', exemplo: 'Como registro um estudo de ontem?',
     frases: ['como registro', 'como registrar', 'como usar', 'como funciona', 'como importo', 'como exporto', 'onde ficam meus dados', 'como edito', 'como excluo', 'como apago', 'como mudo a meta', 'como adiciono materia', 'meus dados estao seguros', 'outro celular'],
-    palavras: ['registrar', 'editar', 'excluir', 'backup', 'importar', 'site', 'calendario', 'configuracoes', 'celular'] },
+    palavras: ['registrar', 'editar', 'excluir', 'conta', 'login', 'site', 'calendario', 'configuracoes', 'celular'] },
 ];
 const SAUDACOES = ['oi', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'e ai', 'hey', 'opa', 'eai', 'salve', 'lumi', 'oi lumi', 'ola lumi'];
 const AGRADECIMENTOS = ['obrigado', 'obrigada', 'valeu', 'agradeco', 'brigado', 'obg', 'vlw', 'muito obrigado', 'show', 'top', 'perfeito'];
@@ -319,8 +319,8 @@ const RESPOSTAS = {
   },
   site(ctx) {
     const n = ctx.n;
-    if (/import|restaur|outro celular|outro computador|backup|copia/.test(n)) return { texto: 'Para levar seus dados a outro aparelho: em Configurações → "Cópia de segurança", toque em "Baixar cópia dos meus dados". No outro aparelho, abra o site e arraste o arquivo na mesma área. Antes de mudar algo, o site mostra o que tem no arquivo e pergunta se você quer juntar ou substituir.', botoes: [{ rotulo: 'Abrir Configurações', tipo: 'ir', valor: 'config' }] };
-    if (/seguro|privacidade|onde ficam/.test(n)) return { texto: 'Seus dados ficam só neste navegador (localStorage), sem cadastro e sem servidor. Nada é enviado para a internet — nem para mim. Por isso vale baixar uma cópia de segurança de vez em quando.' };
+    if (/import|restaur|outro celular|outro computador|backup|copia|conta|login|cadastr/.test(n)) return { texto: 'Crie uma conta (grátis e opcional) no botão "Entrar", no alto da tela. Seus estudos ficam salvos nela e aparecem em qualquer celular ou computador em que você entrar com o mesmo e-mail.', botoes: [{ rotulo: 'Entrar ou criar conta', tipo: 'ir', valor: 'conta' }] };
+    if (/seguro|privacidade|onde ficam/.test(n)) return { texto: 'Sem conta, seus estudos ficam só neste aparelho. Com conta, ficam salvos nela, e só você tem acesso: cada conta vê apenas os próprios dados.', botoes: [{ rotulo: 'Minha conta', tipo: 'ir', valor: 'conta' }] };
     if (/meta/.test(n)) return { texto: 'Diga "mudar minha meta para 2h" ou "meta de inglês 30 min". Ou abra Metas e matérias para ajustar tudo, inclusive cores das matérias.', botoes: [{ rotulo: 'Abrir Metas', tipo: 'ir', valor: 'metas' }] };
     return { texto: 'O jeito mais rápido de registrar é me dizer: "estudei 1h de inglês hoje" (ou "ontem", ou "05/12"). Também dá para usar o cartão do Painel, o botão + no celular, ou o timer de foco, que registra sozinho no fim do bloco. Para editar ou excluir, abra Registrar estudo → Histórico.', botoes: [{ rotulo: 'Abrir Registrar', tipo: 'ir', valor: 'registrar' }] };
   },

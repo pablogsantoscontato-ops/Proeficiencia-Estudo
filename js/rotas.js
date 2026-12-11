@@ -12,9 +12,10 @@ export const PAGINAS = [
   { id: 'dicas', titulo: 'Técnicas de estudo', icone: 'dicas', grupo: 'Conteúdo' },
   { id: 'ajuda', titulo: 'Ajuda', icone: 'ajuda', grupo: 'Conteúdo' },
   { id: 'sobre', titulo: 'Sobre', icone: 'sobre', grupo: 'Conteúdo' },
+  { id: 'conta', titulo: 'Minha conta', icone: 'usuario', grupo: 'Sistema' },
   { id: 'config', titulo: 'Configurações', icone: 'config', grupo: 'Sistema' },
 ];
-export const ALIASES = { faq: 'perguntas', configuracoes: 'config', inicio: 'dashboard', painel: 'dashboard', timer: 'foco', pomodoro: 'foco', materias: 'metas', notas: 'provas', prova: 'provas', semestre: 'provas', faculdade: 'provas', chat: 'assistente', lumi: 'assistente' };
+export const ALIASES = { login: 'conta', entrar: 'conta', cadastro: 'conta', cadastrar: 'conta', registrar_conta: 'conta', faq: 'perguntas', configuracoes: 'config', inicio: 'dashboard', painel: 'dashboard', timer: 'foco', pomodoro: 'foco', materias: 'metas', notas: 'provas', prova: 'provas', semestre: 'provas', faculdade: 'provas', chat: 'assistente', lumi: 'assistente' };
 
 export function lerRota() {
   let h = '';

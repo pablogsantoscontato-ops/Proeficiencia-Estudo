@@ -8,17 +8,17 @@ const TECNOLOGIAS = [
   ['brilho', 'CSS', 'Visual, layout responsivo para celular e computador, temas claro/escuro e animações.'],
   ['config', 'JavaScript', 'Funcionalidades, cálculos, calendário, timer de foco e a Lumi (chatbot local).'],
   ['estatisticas', 'Chart.js', 'Gráficos (incluído localmente no projeto).'],
-  ['dados', 'localStorage', 'Armazenamento dos dados no próprio navegador.'],
+  ['dados', 'Supabase', 'Contas (e-mail e Google) e banco de dados onde os estudos de cada conta ficam salvos.'],
   ['capelo', 'SVG', 'Logo, a corujinha Lumi e ícones.'],
   ['github', 'GitHub Pages', 'Publicação do site.'],
 ];
 const FAQ = [
-  ['Preciso criar conta?', 'Não. O site funciona sem cadastro.'],
-  ['Onde ficam meus dados?', 'Ficam salvos no seu navegador, neste dispositivo. Nada é enviado para servidores.'],
-  ['Posso usar em mais de um dispositivo?', 'Os dados não sincronizam automaticamente. Use a exportação e a importação de backup (em Configurações) para levar seus dados.'],
+  ['Preciso criar conta?', 'Não. O site funciona sem cadastro. A conta é opcional e grátis: serve para salvar seus estudos e ver em qualquer aparelho.'],
+  ['Onde ficam meus dados?', 'Com conta, ficam salvos na sua conta, e só você tem acesso a eles. Sem conta, ficam só neste aparelho.'],
+  ['Posso usar em mais de um dispositivo?', 'Sim: entre com a mesma conta no celular e no computador. O que mudar num aparece no outro.'],
   ['A Lumi usa inteligência artificial externa?', 'Não. Ela funciona localmente, no próprio site, com reconhecimento de intenções e cálculos sobre os seus registros.'],
   ['Quanto tempo de dados o site aguenta?', 'Os gráficos se ajustam sozinhos (por dia, semana, mês ou ano) e foram testados com 30 anos de registros sem travar.'],
-  ['Funciona sem internet?', 'Depois de aberto, os cálculos, gráficos, o timer e a Lumi funcionam no próprio navegador, sem depender de serviços externos.'],
+  ['Funciona sem internet?', 'Sim. Depois de aberto, dá para registrar, ver gráficos, usar o timer e a Lumi. Quem tem conta: o que fizer sem internet é enviado quando a conexão voltar.'],
 ];
 
 export function montar(el) {
@@ -27,7 +27,7 @@ export function montar(el) {
     <div class="sobre-logo">${logo(88)}</div>
     <div>
       <h1>Proficiency Study</h1>
-      <p class="sub">Uma plataforma para registrar e acompanhar seus estudos: tempo por matéria, metas diárias, sequências, consistência, gráficos de até 30 anos, timer de foco e a Lumi, uma corujinha assistente — tudo salvo no seu navegador, sem cadastro.</p>
+      <p class="sub">Uma plataforma para registrar e acompanhar seus estudos: tempo por matéria, metas diárias, sequências, consistência, gráficos de até 30 anos, timer de foco e a Lumi, uma corujinha assistente. Use sem cadastro ou crie uma conta grátis para salvar tudo e ver em qualquer aparelho.</p>
     </div>
   </section>
 

@@ -78,7 +78,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     if (!est.mensagens.length) {
       const boas = document.createElement('div');
       boas.className = 'chat-boas';
-      boas.innerHTML = `${mascote(56)}<h3>Oi! Eu sou a Lumi, sua corujinha dos estudos.</h3><p>Pergunte <b>"estudei bem essa semana?"</b> ou me conte <b>"estudei 1h de inglês hoje"</b> que eu registro. Funciono aqui mesmo, sem internet e sem IA externa.</p>`;
+      boas.innerHTML = `${mascote(56)}<h3>Oi! Eu sou a Lumi, sua corujinha dos estudos.</h3><p>Pergunte <b>"estudei bem essa semana?"</b> ou me conte <b>"estudei 1h de inglês hoje"</b> que eu registro. Funciono aqui mesmo, sem IA externa.</p>`;
       msgs.querySelector('.chat-boas') || msgs.appendChild(boas);
     } else msgs.querySelector('.chat-boas')?.remove();
     if (est.respondendo) {
@@ -117,7 +117,7 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     focar() { input.focus(); },
     preencher(t) { input.value = t; atualizarContador(); input.focus(); },
     async limpar() {
-      const ok = await confirmar({ titulo: 'Limpar conversa?', texto: 'Isso apaga as mensagens da tela e o histórico salvo neste navegador.', ok: 'Limpar chat', perigo: true });
+      const ok = await confirmar({ titulo: 'Limpar conversa?', texto: 'Isso apaga as mensagens da tela e o histórico guardado neste aparelho.', ok: 'Limpar chat', perigo: true });
       if (ok) { M.limparHistorico(); aviso('Conversa apagada.'); aoLimpar && aoLimpar(); }
     },
     destruir() { des(); },

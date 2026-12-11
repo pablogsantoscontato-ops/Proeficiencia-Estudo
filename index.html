@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#0F0C0D">
-  <meta name="description" content="Proficiency Study — registre seu tempo de estudo por matéria e acompanhe metas, sequências, consistência e gráficos, com timer de foco e assistente local.">
+  <meta name="description" content="Proficiency Study — registre seu tempo de estudo por matéria e acompanhe metas, sequências, consistência e gráficos, com timer de foco e conta para salvar tudo e ver em qualquer aparelho.">
   <title>Proficiency Study</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="apple-touch-icon" href="assets/favicon.svg">
@@ -54,6 +54,7 @@
   <header class="topo-movel">
     <a class="marca-compacta" href="#dashboard" aria-label="Proficiency Study — início" id="logo-movel"></a>
     <span class="topo-titulo" id="titulo-movel">Dashboard</span>
+    <a class="btn-conta btn-conta-icone" id="conta-movel" href="#conta"></a>
     <button class="btn-tema btn-tema-icone" id="tema-movel" type="button" aria-label="Alternar tema claro/escuro"></button>
   </header>
 
@@ -62,6 +63,7 @@
       <div class="trilha"><span class="trilha-app">Proficiency Study</span><span class="trilha-sep">/</span><span id="titulo-pc">Dashboard</span></div>
       <div class="topo-acoes">
         <span class="atalho-dica" title="Atalhos de teclado"><kbd>N</kbd> novo registro <kbd>/</kbd> pesquisar</span>
+        <a class="btn-conta" id="conta-pc" href="#conta"></a>
         <button class="btn-tema" id="tema-pc" type="button" aria-label="Alternar tema claro/escuro"></button>
       </div>
     </header>
@@ -80,62 +82,25 @@
   <script>
     /* Página de emergência — JavaScript antigo de propósito (funciona em qualquer navegador).
        Se o site não abrir (navegador muito antigo/novo, arquivo corrompido), mostra como
-       tentar de novo e permite BAIXAR OS DADOS guardados, num arquivo que pode ser importado
-       depois em Configurações → Restaurar uma cópia. */
+       tentar de novo. Quem tem conta não perde nada: os estudos estão salvos nela. */
     (function () {
       var pronto = false;
       window.__psPronto = function () { pronto = true; var s = document.getElementById('socorro'); if (s) s.parentNode.removeChild(s); };
-      function ler(k) { try { return JSON.parse(localStorage.getItem('proficiency:' + k) || 'null'); } catch (e) { return null; } }
-      /* As sessões ficam no banco do navegador (IndexedDB); a anotação completa fica na gaveta "notas". */
-      function lerBanco(feito) {
-        var vazio = { sessoes: [], notas: {} };
-        try {
-          if (!window.indexedDB) { feito(vazio); return; }
-          var r = indexedDB.open('proficiency-study');
-          r.onerror = function () { feito(vazio); };
-          r.onupgradeneeded = function () { try { r.transaction.abort(); } catch (e) { /* banco ainda não existe */ } };
-          r.onsuccess = function () {
-            var db = r.result, out = { sessoes: [], notas: {} };
-            if (!db.objectStoreNames.contains('sessoes')) { db.close(); feito(vazio); return; }
-            var t = db.transaction(['sessoes', 'notas'], 'readonly');
-            t.objectStore('sessoes').openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { out.sessoes.push(c.value); c['continue'](); } };
-            t.objectStore('notas').openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { out.notas[c.key] = c.value; c['continue'](); } };
-            t.oncomplete = function () { db.close(); feito(out); };
-            t.onerror = function () { feito(vazio); };
-          };
-        } catch (e) { feito(vazio); }
-      }
-      function baixarDados() { lerBanco(function (b) {
-        var regs = (ler('registros') || []).concat(ler('registros-antigos') || []);
-        for (var i = 0; i < b.sessoes.length; i++) { var s = b.sessoes[i]; if (s.obsLonga && b.notas[s.id]) s.obs = b.notas[s.id]; delete s.obsLonga; regs.push(s); }
-        var dados = { app: 'Proficiency Study', versao: Number(localStorage.getItem('proficiency:versao-dados')) || 1,
-          exportadoEm: new Date().toISOString(), emergencia: true,
-          registros: regs, provas: ler('provas'), materias: ler('materias'), metas: ler('metas'), prefs: ler('prefs'), foco: ler('foco'), dicas: ler('dicas') };
-        var texto = JSON.stringify(dados);
-        var nome = 'proficiency-study-backup-emergencia.json';
-        try {
-          var blob = new Blob([texto], { type: 'application/json' });
-          if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, nome); return; }
-          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
-          document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        } catch (e) { window.open('data:application/json;charset=utf-8,' + encodeURIComponent(texto)); }
-      }); }
       function mostrar() {
         if (pronto || document.getElementById('socorro')) return;
-        var n = (ler('registros') || []).length; // sessões no banco não são contadas aqui (leitura é assíncrona)
+        var temConta = false; try { temConta = !!localStorage.getItem('sb-bcdstwkopsmjeeducnyb-auth-token'); } catch (e) { /* sem acesso */ }
         var d = document.createElement('div');
         d.id = 'socorro';
         d.setAttribute('role', 'alertdialog');
         d.style.cssText = 'position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:99999;background:#F8F4EC;color:#1F1716;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Segoe UI,Arial,sans-serif;';
         d.innerHTML = '<div style="max-width:460px;background:#fff;border:1px solid #E6DDD0;border-radius:10px;padding:24px;line-height:1.5">' +
           '<h1 style="font-size:20px;margin:0 0 8px">O Proficiency Study não conseguiu abrir</h1>' +
-          '<p style="margin:0 0 12px">Seus dados continuam guardados neste navegador' + (n ? ' (' + n + ' sessões)' : '') + '. Tente recarregar. Se continuar assim, atualize o navegador ou baixe seus dados e abra o site em outro navegador.</p>' +
-          '<p style="margin:0 0 16px;font-size:13px;color:#5F5250">O arquivo baixado pode ser importado em Configurações → Restaurar uma cópia.</p>' +
-          '<button type="button" id="soc-rec" style="padding:10px 16px;margin:0 8px 8px 0;border:0;border-radius:6px;background:#A3343C;color:#fff;font-weight:bold;cursor:pointer">Tentar de novo</button>' +
-          '<button type="button" id="soc-dados" style="padding:10px 16px;margin:0 0 8px;border:1px solid #D6CABA;border-radius:6px;background:#fff;color:#1F1716;font-weight:bold;cursor:pointer">Baixar meus dados</button></div>';
+          '<p style="margin:0 0 16px">' + (temConta
+            ? 'Seus estudos estão salvos na sua conta. Tente recarregar. Se continuar assim, atualize o navegador ou abra o site em outro navegador e entre com o mesmo e-mail.'
+            : 'Tente recarregar. Se continuar assim, atualize o navegador ou abra o site em outro navegador. Dica: com uma conta (grátis), seus estudos ficam salvos e aparecem em qualquer aparelho.') + '</p>' +
+          '<button type="button" id="soc-rec" style="padding:10px 16px;margin:0 8px 8px 0;border:0;border-radius:6px;background:#A3343C;color:#fff;font-weight:bold;cursor:pointer">Tentar de novo</button></div>';
         document.body.appendChild(d);
         document.getElementById('soc-rec').onclick = function () { location.reload(); };
-        document.getElementById('soc-dados').onclick = baixarDados;
       }
       window.__psSocorro = mostrar;
       // arquivo do site que não carregou → mostra logo; senão, espera um tempo generoso

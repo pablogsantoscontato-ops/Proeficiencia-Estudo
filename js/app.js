@@ -11,6 +11,8 @@ import { destruirTodos } from './graficos.js';
 import { iniciarMascote, atualizarMascote } from './mascote.js';
 import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
 import * as T from './timer.js';
+import * as N from './nuvem.js';
+import { confirmar } from './ui.js';
 
 let paginaAtual = null;
 let moduloAtual = null;
@@ -86,11 +88,26 @@ function alternarTema() {
   salvarPrefs({ tema: escuro ? 'claro' : 'escuro' });
 }
 
-/* ---------- Saudação no rodapé da sidebar ---------- */
+/* ---------- Conta: rodapé da sidebar e botão do topo ---------- */
+const FRASE_STATUS = { salvo: 'Salvo na sua conta', salvando: 'Salvando na conta…', conectando: 'Conectando…', offline: 'Sem internet: envia depois', erro: 'Vai tentar salvar de novo' };
 function rodapeSidebar() {
-  const p = prefs();
-  $('#sidebar-rodape').innerHTML = `<div class="rodape-user"><span class="avatar">${p.nome ? esc(p.nome[0].toUpperCase()) : icone('usuario')}</span>
-    <div><b>${p.nome ? esc(p.nome) : 'Visitante'}</b><small>Dados salvos neste navegador</small></div></div>`;
+  const p = prefs(); const s = N.getEstadoNuvem();
+  const nome = p.nome || (s.usuario ? (s.usuario.email || '').split('@')[0] : '');
+  const sub = s.usuario ? (s.pendentes && s.status === 'salvo' ? FRASE_STATUS.salvando : FRASE_STATUS[s.status] || FRASE_STATUS.salvo) : 'Entre para salvar na conta';
+  $('#sidebar-rodape').innerHTML = `<a class="rodape-user" href="#conta"><span class="avatar">${nome ? esc(nome[0].toUpperCase()) : icone('usuario')}</span>
+    <div><b>${nome ? esc(nome) : 'Visitante'}</b><small>${esc(sub)}</small></div></a>`;
+}
+function botaoConta() {
+  const s = N.getEstadoNuvem(); const p = prefs();
+  const st = !s.usuario ? '' : s.status === 'offline' ? 'offline' : s.status === 'erro' ? 'erro' : s.status === 'salvando' || s.pendentes ? 'salvando' : 'ok';
+  const inicial = esc(((p.nome || s.usuario?.email || '?')[0] || '?').toUpperCase());
+  const rot = s.usuario ? `Minha conta: ${FRASE_STATUS[s.status] || FRASE_STATUS.salvo}` : 'Entrar ou criar conta (opcional)';
+  for (const id of ['#conta-pc', '#conta-movel']) {
+    const b = $(id); if (!b) continue;
+    b.setAttribute('aria-label', rot); b.title = rot; b.dataset.st = st;
+    b.innerHTML = s.usuario ? `<span class="conta-ini">${inicial}</span>${id === '#conta-pc' ? '<span>Minha conta</span>' : ''}<i class="conta-ponto" aria-hidden="true"></i>`
+      : `${icone('usuario')}<span>Entrar</span>`;
+  }
 }
 
 /* ---------- Roteamento ---------- */
@@ -140,6 +157,19 @@ async function navegar() {
 }
 
 export function recarregarPagina() { navegar(); }
+
+/* ---------- Convite para entrar (opcional), a cada X dias escolhidos em Configurações ---------- */
+async function lembrarConta() {
+  if (!N.deveLembrarConta() || paginaAtual === 'conta' || document.querySelector('.modal-fundo')) return;
+  N.adiarLembreteConta();
+  const n = registros().filter((r) => !r.demo).length;
+  const ok = await confirmar({
+    titulo: 'Quer salvar seus estudos na sua conta?',
+    texto: `${n ? `Você já tem ${n.toLocaleString('pt-BR')} ${n === 1 ? 'estudo registrado' : 'estudos registrados'} neste aparelho. ` : ''}Com uma conta (grátis), eles ficam guardados e aparecem em qualquer celular ou computador. Não é obrigatório: você pode continuar sem conta.`,
+    ok: 'Entrar ou criar conta', cancelar: 'Agora não',
+  });
+  if (ok) location.hash = '#conta';
+}
 
 /* ---------- Atalhos de teclado ---------- */
 function atalhos(e) {
@@ -191,6 +221,9 @@ async function iniciar() {
   montarNavegacao();
   rotuloTema();
   rodapeSidebar();
+  botaoConta();
+  N.assinarNuvem(() => { botaoConta(); rodapeSidebar(); });
+  N.iniciarNuvem(); // conta (opcional): só conecta se a pessoa já entrou antes
   instalarOndulacao();
 
   $('#tema-pc').addEventListener('click', alternarTema);
@@ -207,7 +240,7 @@ async function iniciar() {
   /* Páginas de leitura se atualizam sozinhas quando os dados mudam (ex.: estudo salvo pela Lumi). */
   let tAtualizar = 0;
   aoMudar((tipo) => {
-    if ((tipo === 'registros' || tipo === 'metas' || tipo === 'materias') && ['dashboard', 'estatisticas', 'calendario', 'metas'].includes(paginaAtual)) {
+    if ((tipo === 'registros' || tipo === 'metas' || tipo === 'materias' || tipo === 'tudo') && ['dashboard', 'estatisticas', 'calendario', 'metas', 'provas', 'registrar'].includes(paginaAtual) && !document.querySelector('.pagina form :focus, .pagina textarea:focus, .pagina input:focus')) {
       clearTimeout(tAtualizar);
       tAtualizar = setTimeout(() => { if (!document.querySelector('.rapido-ok')) navegar(); }, 300);
     }
@@ -215,7 +248,7 @@ async function iniciar() {
   aoMudar((tipo) => {
     if (tipo === 'prefs' || tipo === 'tudo') {
       const temaAntes = document.documentElement.dataset.tema;
-      aplicarPreferenciasVisuais(); rotuloTema(); rodapeSidebar();
+      aplicarPreferenciasVisuais(); rotuloTema(); rodapeSidebar(); botaoConta();
       if (prefs().ensino !== ensinoMenu) { montarNavegacao(); marcarMenu(paginaAtual); }
       atualizarMascote(paginaAtual);
       if (temaAntes !== document.documentElement.dataset.tema) navegar(); // redesenha gráficos com as cores do tema
@@ -225,7 +258,7 @@ async function iniciar() {
   window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('proficiency:') && !e.key.endsWith(':foco-estado')) location.reload(); });
   aoMudarFora(() => location.reload());
   iniciarLembretes(); // lembretes de prova/ADO e avisos do aparelho
-  window.addEventListener('proficiency:erro-gravar', () => aviso('Não foi possível salvar no navegador. O espaço pode estar cheio: baixe uma cópia em Configurações.', 'erro', 7000));
+  window.addEventListener('proficiency:erro-gravar', () => aviso(N.logado() ? 'Este aparelho está sem espaço. Seus estudos continuam salvos na sua conta.' : 'Não foi possível salvar neste aparelho (sem espaço). Entre na sua conta para guardar seus estudos.', 'erro', 7000));
   window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (prefs().tema === 'sistema') { aplicarPreferenciasVisuais(); rotuloTema(); navegar(); } });
 
   iniciarMascote();
@@ -237,6 +270,7 @@ async function iniciar() {
     c.classList.add('saindo');
     setTimeout(() => c.remove(), 450);
     if (deveMostrarBoasVindas()) setTimeout(abrirBoasVindas, 350);
+    else setTimeout(lembrarConta, 1500);
   });
 }
 

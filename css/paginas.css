@@ -862,3 +862,53 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .imp-progresso .barra { height: 12px; margin: 8px 0; }
 .imp-progresso .barra-valor { transition: width .2s; }
 .imp-salvando { font-weight: 600; margin-top: 8px; }
+
+/* ---------- Conta (entrar, criar conta, minha conta) ---------- */
+.btn-conta { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--borda); color: var(--texto); font-weight: 600; font-size: .88rem; text-decoration: none; position: relative; white-space: nowrap; }
+.btn-conta:hover { border-color: var(--borda-2); background: var(--card-2); }
+.btn-conta .ico { width: 17px; height: 17px; }
+.btn-conta-icone { min-height: 38px; min-width: 38px; padding: 0 10px; margin-left: auto; margin-right: 6px; }
+.btn-conta-icone span:not(.conta-ini) { font-size: .82rem; }
+.conta-ini { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--acento, #B4232C); color: #fff; font-weight: 700; font-size: .85rem; }
+.btn-conta[data-st] .conta-ponto { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--fundo, #0F0C0D); background: #4CC38A; }
+.btn-conta[data-st="salvando"] .conta-ponto { background: #F2B544; }
+.btn-conta[data-st="offline"] .conta-ponto, .btn-conta[data-st="erro"] .conta-ponto { background: #E5484D; }
+.btn-conta[data-st=""] .conta-ponto { display: none; }
+.rodape-user { text-decoration: none; color: inherit; border-radius: var(--r); }
+.rodape-user:hover { background: rgba(255, 255, 255, .05); }
+.conta-grade { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 20px; align-items: start; max-width: 980px; }
+@media (max-width: 860px) { .conta-grade { grid-template-columns: 1fr; } }
+.conta-card { display: flex; flex-direction: column; gap: 16px; }
+.conta-abas { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.conta-abas button { min-height: 44px; font-size: .95rem; white-space: normal; line-height: 1.2; }
+.conta-form { display: flex; flex-direction: column; gap: 14px; }
+.conta-form input { min-height: 48px; font-size: 1rem; }
+.conta-form .campo-com-btn input { flex: 1; min-width: 0; }
+.btn-grande { min-height: 52px; font-size: 1rem; width: 100%; justify-content: center; }
+.btn-provedor { gap: 10px; }
+.conta-provedores { display: flex; flex-direction: column; gap: 10px; }
+.conta-ou { display: flex; align-items: center; gap: 10px; color: var(--texto-3); font-size: .85rem; margin: 4px 0 0; }
+.conta-ou::before, .conta-ou::after { content: ''; flex: 1; height: 1px; background: var(--borda); }
+.conta-sem { align-self: center; }
+.conta-form .link-btn { align-self: center; min-height: 44px; }
+.conta-aviso { display: flex; gap: 12px; padding: 14px; border-radius: var(--r); background: var(--card-2); border: 1px solid var(--borda-2); }
+.conta-aviso .ico { width: 22px; height: 22px; flex: none; color: #4CC38A; }
+.conta-aviso p { margin: 6px 0 0; }
+#ct-resultado { display: flex; flex-direction: column; gap: 10px; }
+.conta-info .info-lista li { margin-bottom: 8px; }
+.conta-perfil { display: flex; align-items: center; gap: 14px; }
+.conta-perfil > div { display: flex; flex-direction: column; min-width: 0; }
+.conta-perfil small { color: var(--texto-2); overflow-wrap: anywhere; }
+.avatar-grande { width: 56px; height: 56px; font-size: 1.4rem; overflow: hidden; }
+.avatar-grande img { width: 100%; height: 100%; object-fit: cover; }
+.conta-status { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--borda); font-weight: 600; }
+.conta-status .ico { width: 20px; height: 20px; flex: none; }
+.conta-status.st-ok .ico { color: #4CC38A; }
+.conta-status.st-salvando .ico { color: #F2B544; animation: girar 1.2s linear infinite; }
+.conta-status.st-offline .ico, .conta-status.st-erro .ico { color: #E5484D; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.conta-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.conta-numeros > div { padding: 10px; border-radius: var(--r); background: var(--card-2); display: flex; flex-direction: column; gap: 2px; }
+.conta-numeros small { color: var(--texto-2); font-size: .78rem; }
+.conta-numeros b { font-size: 1.2rem; }
+.pilula-ok { color: #4CC38A; }
