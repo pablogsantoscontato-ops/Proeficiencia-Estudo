@@ -51,8 +51,12 @@ function ler(chave, padrao) {
   try { const v = localStorage.getItem(PREFIXO + chave); return v ? JSON.parse(v) : padrao; } catch { return padrao; }
 }
 function gravar(chave, valor) {
-  try { localStorage.setItem(PREFIXO + chave, JSON.stringify(valor)); }
-  catch (e) { console.warn('Falha ao salvar', chave, e); return false; }
+  try {
+    const txt = JSON.stringify(valor);
+    // Igual ao que já está guardado: não regrava (regravar faria as outras abas recarregarem à toa).
+    if (localStorage.getItem(PREFIXO + chave) === txt) return true;
+    localStorage.setItem(PREFIXO + chave, txt);
+  } catch (e) { console.warn('Falha ao salvar', chave, e); return false; }
   if (CHAVES_CONTA.includes(chave)) avisarGravacao({ tipo: 'ajuste', chave });
   return true;
 }
@@ -79,6 +83,7 @@ export function valorParaConta(k) {
     Retorna as chaves que mudaram ao juntar (precisam voltar para a conta). */
 export function aplicarAjustesDaConta(recebidos, { juntar = false } = {}) {
   const juntadas = [];
+  const antes = CHAVES_CONTA.map((k) => lerBruto(k)).join('\u0000');
   emSilencio(() => {
     for (const [k, valor] of Object.entries(recebidos)) {
       if (!CHAVES_CONTA.includes(k)) continue;
@@ -107,13 +112,20 @@ export function aplicarAjustesDaConta(recebidos, { juntar = false } = {}) {
       gravar(k, valor);
     }
   });
-  notificar('tudo');
+  // Só redesenha a página se veio algo diferente do que já estava neste aparelho.
+  if (CHAVES_CONTA.map((k) => lerBruto(k)).join('\u0000') !== antes) notificar('tudo');
   return juntadas;
 }
 /** Aplica sessões vindas da conta (novas, editadas e apagadas). */
 export function aplicarSessoesDaConta(vivas, apagadas) {
-  if (!vivas.length && !apagadas.length) return;
   const porId = new Map(registros().map((r) => [r.id, r]));
+  // A conta manda de novo o que mudou há pouco (por segurança): ignora o que já está igual aqui.
+  const igual = (a, b) => a && a.data === b.data && a.materia === nomeMateria(b.materia) && a.minutos === b.minutos
+    && (a.inicio || null) === (b.inicio ? String(b.inicio).slice(0, 5) : null) && (a.foco ?? null) === (b.foco ?? null)
+    && chaveObs(a) === chaveObs({ obs: limparTexto(b.obs, LIMITE_OBS) });
+  apagadas = apagadas.filter((id) => porId.has(id));
+  vivas = vivas.filter((r) => !igual(porId.get(r.id), r));
+  if (!vivas.length && !apagadas.length) return;
   for (const id of apagadas) porId.delete(id);
   for (const r of vivas) { const v = validarRegistro(r, { manterId: true }); if (v.ok) porId.set(v.registro.id, v.registro); }
   emSilencio(() => salvarRegistros([...porId.values()]));
@@ -169,8 +181,11 @@ export function migrarArmazenamento() {
   } catch (e) { console.warn('Migração não executada', e); return null; }
 }
 /** O navegador permite guardar dados? (modo privado restrito ou bloqueio de cookies podem impedir) */
+let disponivel = null;
 export function armazenamentoDisponivel() {
-  try { const k = PREFIXO + '__teste'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; }
+  // Testa uma vez só e fora do prefixo "proficiency:" (gravar ali faria as outras abas recarregarem).
+  if (disponivel === null) { try { localStorage.setItem('ps-teste', '1'); localStorage.removeItem('ps-teste'); disponivel = true; } catch { disponivel = false; } }
+  return disponivel;
 }
 
 export function lerBruto(chave) { try { return localStorage.getItem(PREFIXO + chave); } catch { return null; } }

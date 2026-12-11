@@ -259,7 +259,7 @@ async function iniciar() {
     }
   });
   /* Alterações feitas em outra aba do mesmo navegador */
-  window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('proficiency:') && !e.key.endsWith(':foco-estado')) location.reload(); });
+  window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('proficiency:') && !e.key.endsWith(':foco-estado') && e.oldValue !== e.newValue) location.reload(); });
   aoMudarFora(() => location.reload());
   iniciarLembretes(); // lembretes de prova/ADO e avisos do aparelho
   window.addEventListener('proficiency:erro-gravar', () => aviso(N.logado() ? 'Este aparelho está sem espaço. Seus estudos continuam salvos na sua conta.' : 'Não foi possível salvar neste aparelho (sem espaço). Entre na sua conta para guardar seus estudos.', 'erro', 7000));
