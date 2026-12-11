@@ -683,3 +683,10 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .hoje-sessoes .btn-icone { width: 32px; height: 32px; }
 .hoje-ajuda { margin: 8px 0 0; }
 .hist.com-sel .hist-item { cursor: pointer; user-select: none; }
+
+/* Aviso de cópia de segurança / armazenamento */
+.faixa-backup { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; border-color: var(--marca-20); background: var(--marca-10); }
+.faixa-backup > span:first-of-type { flex: 1 1 260px; }
+.faixa-backup .ico, .faixa-alerta .ico { margin: 0; flex: none; }
+.fb-botoes { display: flex; gap: 6px; }
+.faixa-alerta { border-color: var(--vermelho); color: var(--texto); }

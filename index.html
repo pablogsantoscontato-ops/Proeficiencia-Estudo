@@ -76,6 +76,52 @@
 
   <noscript><p style="padding:24px;color:#fff">O Proficiency Study precisa de JavaScript ativado para funcionar.</p></noscript>
   <script src="vendor/chart.umd.js" defer></script>
+  <script>
+    /* Página de emergência — JavaScript antigo de propósito (funciona em qualquer navegador).
+       Se o site não abrir (navegador muito antigo/novo, arquivo corrompido), mostra como
+       tentar de novo e permite BAIXAR OS DADOS guardados, num arquivo que pode ser importado
+       depois em Configurações → Restaurar uma cópia. */
+    (function () {
+      var pronto = false;
+      window.__psPronto = function () { pronto = true; var s = document.getElementById('socorro'); if (s) s.parentNode.removeChild(s); };
+      function ler(k) { try { return JSON.parse(localStorage.getItem('proficiency:' + k) || 'null'); } catch (e) { return null; } }
+      function baixarDados() {
+        var dados = { app: 'Proficiency Study', versao: Number(localStorage.getItem('proficiency:versao-dados')) || 1,
+          exportadoEm: new Date().toISOString(), emergencia: true,
+          registros: ler('registros') || [], materias: ler('materias'), metas: ler('metas'), prefs: ler('prefs'), foco: ler('foco'), dicas: ler('dicas') };
+        var texto = JSON.stringify(dados);
+        var nome = 'proficiency-study-backup-emergencia.json';
+        try {
+          var blob = new Blob([texto], { type: 'application/json' });
+          if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, nome); return; }
+          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        } catch (e) { window.open('data:application/json;charset=utf-8,' + encodeURIComponent(texto)); }
+      }
+      function mostrar() {
+        if (pronto || document.getElementById('socorro')) return;
+        var n = (ler('registros') || []).length;
+        var d = document.createElement('div');
+        d.id = 'socorro';
+        d.setAttribute('role', 'alertdialog');
+        d.style.cssText = 'position:fixed;inset:0;top:0;left:0;right:0;bottom:0;z-index:99999;background:#F8F4EC;color:#1F1716;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Segoe UI,Arial,sans-serif;';
+        d.innerHTML = '<div style="max-width:460px;background:#fff;border:1px solid #E6DDD0;border-radius:10px;padding:24px;line-height:1.5">' +
+          '<h1 style="font-size:20px;margin:0 0 8px">O Proficiency Study não conseguiu abrir</h1>' +
+          '<p style="margin:0 0 12px">Seus dados continuam guardados neste navegador' + (n ? ' (' + n + ' sessões)' : '') + '. Tente recarregar. Se continuar assim, atualize o navegador ou baixe seus dados e abra o site em outro navegador.</p>' +
+          '<p style="margin:0 0 16px;font-size:13px;color:#5F5250">O arquivo baixado pode ser importado em Configurações → Restaurar uma cópia.</p>' +
+          '<button type="button" id="soc-rec" style="padding:10px 16px;margin:0 8px 8px 0;border:0;border-radius:6px;background:#A3343C;color:#fff;font-weight:bold;cursor:pointer">Tentar de novo</button>' +
+          '<button type="button" id="soc-dados" style="padding:10px 16px;margin:0 0 8px;border:1px solid #D6CABA;border-radius:6px;background:#fff;color:#1F1716;font-weight:bold;cursor:pointer">Baixar meus dados</button></div>';
+        document.body.appendChild(d);
+        document.getElementById('soc-rec').onclick = function () { location.reload(); };
+        document.getElementById('soc-dados').onclick = baixarDados;
+      }
+      window.__psSocorro = mostrar;
+      // arquivo do site que não carregou → mostra logo; senão, espera um tempo generoso
+      window.addEventListener('error', function (e) { var t = e && e.target; if (!pronto && t && t.tagName === 'SCRIPT' && t.type === 'module') setTimeout(mostrar, 1500); }, true);
+      setTimeout(function () { if (!pronto) mostrar(); }, 15000);
+    })();
+  </script>
+  <script nomodule>window.__psSocorro && window.__psSocorro();</script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

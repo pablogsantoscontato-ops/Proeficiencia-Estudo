@@ -1,11 +1,27 @@
 /* Painel principal */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros, prefs, temDemonstracao, corMateria } from '../armazenamento.js';
+import { registros, prefs, salvarPrefs, temDemonstracao, corMateria, armazenamentoDisponivel } from '../armazenamento.js';
+import { baixarBackup } from '../backup.js';
 import { icone } from '../icones.js';
-import { esc, anel, animarProgresso, contar, sparkline, $, $$, botaoAjuda, vazio } from '../ui.js';
+import { aviso, esc, anel, animarProgresso, contar, sparkline, $, $$, botaoAjuda, vazio } from '../ui.js';
 import { cardRegistroRapido } from '../registroRapido.js';
 import { graficoSobDemanda, cores, htmlVazio, hexAlpha } from '../graficos.js';
+
+/** Aviso para guardar uma cópia: navegadores podem apagar dados de sites pouco usados. */
+function faixaBackup() {
+  if (!armazenamentoDisponivel()) return `<div class="faixa-demo faixa-alerta entra">${icone('alerta')} <b>Este navegador não está deixando o site guardar dados</b> (modo anônimo ou bloqueio de cookies). O que você registrar pode sumir ao fechar.</div>`;
+  const reais = registros().filter((r) => !r.demo);
+  if (reais.length < 10) return '';
+  const p = prefs(); const agora = Date.now();
+  if (p.lembreteBackupAte && Date.parse(p.lembreteBackupAte) > agora) return '';
+  const ult = p.ultimoBackup ? Date.parse(p.ultimoBackup) : NaN;
+  const dias = Number.isFinite(ult) ? Math.floor((agora - ult) / 864e5) : null;
+  if (dias !== null && dias < 30) return '';
+  const quando = dias === null ? 'Você ainda não baixou nenhuma cópia dos seus dados.' : `Faz ${dias} dias que você não baixa uma cópia dos seus dados.`;
+  return `<div class="faixa-demo faixa-backup entra" id="faixa-backup">${icone('dados')}<span>${quando} Os dados ficam só neste navegador, e ele pode apagá-los se ficar muito tempo sem uso. Guarde uma cópia em lugar seguro (ex.: Google Drive).</span>
+    <span class="fb-botoes"><button type="button" class="btn btn-primario btn-peq" id="fb-baixar">Baixar cópia</button><button type="button" class="btn btn-fantasma btn-peq" id="fb-depois">Depois</button></span></div>`;
+}
 
 function saudacao() {
   const h = new Date().getHours();
@@ -60,6 +76,7 @@ export function montar(el) {
     </div>
   </section>
   ${temDemonstracao() ? `<div class="faixa-demo entra">${icone('sobre')} Você está vendo <b>dados de demonstração</b>. <a href="#config">Remover em Configurações</a></div>` : ''}
+  ${faixaBackup()}
   <div id="rapido-slot"></div>
 
   <section class="heroi card entra">
@@ -105,6 +122,8 @@ export function montar(el) {
     <div id="recentes"></div>
   </section>`;
 
+  $('#fb-baixar', el)?.addEventListener('click', () => { const n = baixarBackup(); aviso(`Cópia baixada: ${n}. Guarde em lugar seguro.`); $('#faixa-backup', el)?.remove(); });
+  $('#fb-depois', el)?.addEventListener('click', () => { salvarPrefs({ lembreteBackupAte: new Date(Date.now() + 14 * 864e5).toISOString() }); $('#faixa-backup', el)?.remove(); });
   if (ind.hojeMin < ind.metaDia) $('#rapido-slot', el).replaceWith(cardRegistroRapido(() => window.dispatchEvent(new HashChangeEvent('hashchange'))));
 
   // Matérias da semana

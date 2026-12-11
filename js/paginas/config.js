@@ -90,7 +90,7 @@ export function montar(el) {
         ${icone('upload')}
         <span><b>Restaurar uma cópia</b><small>Arraste aqui o arquivo .json (cópia) ou .csv (planilha), ou clique para escolher. Antes de mudar qualquer coisa, o site mostra o que tem no arquivo.</small></span>
       </label>
-      <input type="file" id="importar-arq" accept="application/json,.json,text/csv,.csv" class="sr">
+      <input type="file" id="importar-arq" accept="application/json,.json,text/csv,.csv,.tsv,.txt" class="sr">
       <div id="relatorio" aria-live="polite"></div>
     </section>
 
@@ -165,7 +165,8 @@ export function montar(el) {
     if (an.chat && Array.isArray(an.chat.mensagens) && an.chat.mensagens.length) extras.push(`Conversa com a Lumi (${pl(an.chat.mensagens.length, 'mensagem', 'mensagens')})`);
     const listaDif = d.diferentes.slice(0, 5).map((x) => `<li><b>${D.fmtData(x.arquivo.data)}</b> · ${esc(x.arquivo.materia)}: aqui ${D.fmtDur(x.atual.minutos)} · no arquivo ${D.fmtDur(x.arquivo.minutos)}</li>`).join('');
     rel.innerHTML = `<div class="relatorio imp">
-      <div class="imp-cab">${icone(an.formato === 'csv' ? 'estatisticas' : 'dados')}<div><b>${esc(arq.name)}</b><small>${an.formato === 'csv' ? 'Planilha do Proficiency Study' : 'Cópia de segurança do Proficiency Study'}${quando ? ` · criada em ${quando}` : ''} · ${(arq.size / 1024).toFixed(1)} KB</small></div></div>
+      <div class="imp-cab">${icone(an.formato === 'csv' ? 'estatisticas' : 'dados')}<div><b>${esc(arq.name)}</b><small>${an.formato === 'csv' ? 'Planilha' : 'Cópia de segurança do Proficiency Study'}${quando ? ` · criada em ${quando}` : ''} · ${(arq.size / 1024).toFixed(1)} KB</small></div></div>
+      ${an.aviso ? `<p class="aviso-info-txt">${icone('sobre')} ${esc(an.aviso)}</p>` : ''}
       ${d.total ? `<div class="imp-grade">
         <div><small>Sessões no arquivo</small><b>${d.total.toLocaleString('pt-BR')}</b></div>
         <div><small>Período</small><b>${D.fmtData(d.inicio)}${d.inicio !== d.fim ? ` – ${D.fmtData(d.fim)}` : ''}</b></div>

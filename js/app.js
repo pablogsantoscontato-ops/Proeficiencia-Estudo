@@ -4,7 +4,7 @@
 import { PAGINAS, lerRota, ir } from './rotas.js';
 import { icone, logo } from './icones.js';
 import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc } from './ui.js';
-import { prefs, salvarPrefs, aoMudar } from './armazenamento.js';
+import { prefs, salvarPrefs, aoMudar, registros, migrarArmazenamento } from './armazenamento.js';
 import { destruirTodos } from './graficos.js';
 import { iniciarMascote, atualizarMascote } from './mascote.js';
 import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
@@ -163,7 +163,16 @@ function timerMini() {
 }
 
 /* ---------- Início ---------- */
+/** Pede ao navegador para não apagar os dados do site sozinho (quando ele permite). */
+function protegerDados() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist || !registros().length) return;
+    navigator.storage.persisted().then((ja) => { if (!ja) navigator.storage.persist().catch(() => {}); }).catch(() => {});
+  } catch { /* navegador sem suporte: segue normal */ }
+}
+
 function iniciar() {
+  migrarArmazenamento();
   aplicarPreferenciasVisuais();
   $('#logo-pc').innerHTML = logo(36);
   $('#logo-movel').innerHTML = logo(34);
@@ -205,7 +214,9 @@ function iniciar() {
 
   iniciarMascote();
   timerMini();
+  protegerDados();
   navegar().finally(() => {
+    window.__psPronto?.(); // avisa a página de emergência (index.html) que o site abriu
     const c = $('#carregando');
     c.classList.add('saindo');
     setTimeout(() => c.remove(), 450);

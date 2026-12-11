@@ -18,7 +18,7 @@ export const MAX_MATERIAS = 40;
 export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
 export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
 export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
 export const CORES_MATERIA = ['#E5484D', '#F2B544', '#4CC38A', '#5B9CF0', '#B37FEB', '#F08C6A', '#3DC2C2', '#E87BB5', '#9AA65A', '#C9A27E'];
@@ -45,6 +45,40 @@ function gravar(chave, valor) {
   try { localStorage.setItem(PREFIXO + chave, JSON.stringify(valor)); return true; }
   catch (e) { console.warn('Falha ao salvar', chave, e); return false; }
 }
+/* ---------- Versão dos dados e migração ----------
+   Se um dia o formato dos dados mudar: aumente VERSAO_DADOS e registre em
+   MIGRACOES uma função que converte da versão N para N+1. Dados antigos — os
+   guardados no navegador e os de arquivos de cópia — passam por todas as
+   etapas, em ordem, até a versão atual. Nada é apagado no caminho. */
+const CHAVE_VERSAO = 'versao-dados';
+const MIGRACOES = {
+  // 1: (d) => { /* converte o formato 1 para o 2 */ return d; },
+};
+/** Leva um objeto de dados {registros, materias, metas, prefs, foco, dicas} da versão `de` até a atual. */
+export function migrarObjeto(obj, de) {
+  let v = Number.isInteger(+de) && +de >= 1 ? +de : 1;
+  let d = obj;
+  while (v < VERSAO_DADOS) { const f = MIGRACOES[v]; if (f) { try { d = f(d) || d; } catch (e) { console.error('Migração', v, e); } } v++; }
+  return d;
+}
+/** Roda uma vez ao abrir o site. Versão mais nova que a do código (ex.: site antigo aberto depois) é mantida, sem apagar nada. */
+export function migrarArmazenamento() {
+  try {
+    const salvo = Number(localStorage.getItem(PREFIXO + CHAVE_VERSAO)) || 1;
+    if (salvo < VERSAO_DADOS) {
+      const d = migrarObjeto({ registros: ler(CH.registros, []), materias: ler(CH.materias, null), metas: ler(CH.metas, {}), prefs: ler(CH.prefs, {}), foco: ler(CH.foco, {}), dicas: ler(CH.dicas, []) }, salvo);
+      ['registros', 'materias', 'metas', 'prefs', 'foco', 'dicas'].forEach((k) => { if (d[k] !== undefined && d[k] !== null) gravar(CH[k], d[k]); });
+      cacheRegistros = null;
+    }
+    if (salvo <= VERSAO_DADOS) localStorage.setItem(PREFIXO + CHAVE_VERSAO, String(VERSAO_DADOS));
+    return { de: salvo, para: Math.max(salvo, VERSAO_DADOS) };
+  } catch (e) { console.warn('Migração não executada', e); return null; }
+}
+/** O navegador permite guardar dados? (modo privado restrito ou bloqueio de cookies podem impedir) */
+export function armazenamentoDisponivel() {
+  try { const k = PREFIXO + '__teste'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; }
+}
+
 export function lerBruto(chave) { try { return localStorage.getItem(PREFIXO + chave); } catch { return null; } }
 export function gravarBruto(chave, txt) { localStorage.setItem(PREFIXO + chave, txt); }
 export function removerBruto(chave) { try { localStorage.removeItem(PREFIXO + chave); } catch { /* ignora */ } }
@@ -257,6 +291,7 @@ export function exportarBackup() {
   try { chat = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { chat = null; }
   return {
     app: APP, versao: VERSAO_DADOS, exportadoEm: new Date().toISOString(),
+    formato: 'Cópia do Proficiency Study. Para restaurar: Configurações → Restaurar uma cópia.',
     registros: registros(), materias: materias(), metas: metas(), prefs: prefs(), foco: configFoco(), dicas: dicasPraticando(),
     chat: chat && Array.isArray(chat.mensagens) ? { mensagens: chat.mensagens } : null,
   };
