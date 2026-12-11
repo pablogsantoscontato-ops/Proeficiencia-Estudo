@@ -1,7 +1,7 @@
 /* Metas (geral e por matéria) e progresso */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { metas, salvarMetas, materias, salvarMaterias, registros, corLivre, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria, renomearMateria, CORES_MATERIA } from '../armazenamento.js';
+import { metas, salvarMetas, materias, salvarMaterias, registros, corLivre, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria, chaveMateria, renomearMateria, CORES_MATERIA } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, $$, esc, anel, animarProgresso, contar, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { graficoSobDemanda, cores, hexAlpha } from '../graficos.js';
@@ -178,7 +178,7 @@ export function montar(el) {
     if (campo === 'nome') {
       const n = nomeMateria(e.target.value);
       if (!n) { e.target.value = lista[i].nome; aviso('O nome não pode ficar vazio.', 'erro'); return; }
-      if (lista.some((x, k) => k !== i && x.nome.toLowerCase() === n.toLowerCase())) { e.target.value = lista[i].nome; aviso('Já existe uma matéria com esse nome.', 'erro'); return; }
+      if (lista.some((x, k) => k !== i && chaveMateria(x.nome) === chaveMateria(n))) { e.target.value = lista[i].nome; aviso('Já existe uma matéria com esse nome.', 'erro'); return; }
       const antigo = lista[i].nome;
       if (antigo === n) return;
       const mudou = renomearMateria(antigo, n);
@@ -192,7 +192,7 @@ export function montar(el) {
     const inp = $('#me-nome', el);
     const n = nomeMateria(inp.value);
     if (!n) { aviso('O nome não pode ficar vazio.', 'erro'); inp.focus(); return; }
-    if (lista.some((x, k) => k !== i && x.nome.toLowerCase() === n.toLowerCase())) { aviso('Já existe uma matéria com esse nome.', 'erro'); inp.focus(); return; }
+    if (lista.some((x, k) => k !== i && chaveMateria(x.nome) === chaveMateria(n))) { aviso('Já existe uma matéria com esse nome.', 'erro'); inp.focus(); return; }
     const antigo = lista[i].nome;
     const mudou = antigo !== n ? renomearMateria(antigo, n) : 0;
     lista[i].nome = n;
@@ -239,7 +239,7 @@ export function montar(el) {
     const n = nomeMateria($('#nm-nome', el).value);
     if (!n) { aviso('Escreva o nome da matéria.', 'erro'); $('#nm-nome', el).focus(); return; }
     if (lista.length >= MAX_MATERIAS) { aviso(`Limite de ${MAX_MATERIAS} matérias.`, 'erro'); return; }
-    if (lista.some((x) => x.nome.toLowerCase() === n.toLowerCase())) { aviso('Essa matéria já existe.', 'erro'); return; }
+    if (lista.some((x) => chaveMateria(x.nome) === chaveMateria(n))) { aviso('Essa matéria já existe.', 'erro'); return; }
     lista.push({ nome: n, cor: corLivre(lista), metaMin: Math.max(0, Math.min(720, Math.round(+$('#nm-meta', el).value || 0))) });
     $('#nm-nome', el).value = '';
     salvar(`${n} adicionada.`);

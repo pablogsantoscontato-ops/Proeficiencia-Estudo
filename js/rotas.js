@@ -4,6 +4,7 @@ export const PAGINAS = [
   { id: 'registrar', titulo: 'Registrar estudo', icone: 'registrar', grupo: 'Acompanhar', principal: true },
   { id: 'estatisticas', titulo: 'Estatísticas', icone: 'estatisticas', grupo: 'Acompanhar', principal: true },
   { id: 'calendario', titulo: 'Calendário', icone: 'calendario', grupo: 'Acompanhar', principal: true },
+  { id: 'provas', titulo: 'Provas e notas', icone: 'capelo', grupo: 'Acompanhar' },
   { id: 'metas', titulo: 'Metas e matérias', icone: 'metas', grupo: 'Acompanhar' },
   { id: 'foco', titulo: 'Timer de foco', icone: 'timer', grupo: 'Ferramentas' },
   { id: 'assistente', titulo: 'Lumi, a corujinha', icone: 'assistente', grupo: 'Ferramentas' },
@@ -13,7 +14,7 @@ export const PAGINAS = [
   { id: 'sobre', titulo: 'Sobre', icone: 'sobre', grupo: 'Conteúdo' },
   { id: 'config', titulo: 'Configurações', icone: 'config', grupo: 'Sistema' },
 ];
-export const ALIASES = { faq: 'perguntas', configuracoes: 'config', inicio: 'dashboard', painel: 'dashboard', timer: 'foco', pomodoro: 'foco', materias: 'metas', chat: 'assistente', lumi: 'assistente' };
+export const ALIASES = { faq: 'perguntas', configuracoes: 'config', inicio: 'dashboard', painel: 'dashboard', timer: 'foco', pomodoro: 'foco', materias: 'metas', notas: 'provas', prova: 'provas', semestre: 'provas', faculdade: 'provas', chat: 'assistente', lumi: 'assistente' };
 
 export function lerRota() {
   let h = '';

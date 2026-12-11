@@ -90,6 +90,16 @@ export const AJUDA = [
     ],
     campos: [['Cores', 'Cinza: sem estudo. Vermelho claro: menos da metade da meta. Médio: mais da metade. Forte com ✓: meta batida. Gradiente: 150% da meta ou mais.']] },
 
+  { id: 'provas', cat: 'estatisticas', t: 'Provas, notas e média do semestre', intro: 'Serve para escola e faculdade: marque as provas, lance as notas e veja a média de cada matéria.',
+    passos: [
+      'Toque em "Marcar prova" (em Provas e notas ou no Calendário). Escolha a matéria, o tipo (P1, P2, Exame final, Trabalho…) e o dia.',
+      'A nota e o peso são opcionais. Quando sair o resultado, abra Provas e notas e toque em "Lançar nota" ao lado da prova.',
+      'Cada matéria mostra a média do semestre, ponderada pelo peso. Se ainda faltam provas, o site diz quanto você precisa tirar para passar.',
+      'Use as setas para ver semestres anteriores. Em "Ajustes" você muda a média para passar (padrão 6) e os meses em que cada semestre começa.',
+      'A mesma prova não pode ser marcada duas vezes no mesmo dia: para mudar algo, use o botão Editar dela.',
+    ],
+    campos: [['Peso', 'Quanto a prova conta na média. Ex.: P1 peso 1 e P2 peso 2 — a P2 vale o dobro. Sem peso, todas contam igual.'], ['Vale quanto', 'A nota máxima da prova (10, 100, 30…). O site converte tudo para 0 a 10 na média.']] },
+
   /* ---------- Metas, matérias e foco ---------- */
   { id: 'metas', cat: 'metas', t: 'Como configurar metas e matérias', intro: 'As metas personalizam todos os cálculos: anel, sequências, calendário e a Lumi.',
     passos: [

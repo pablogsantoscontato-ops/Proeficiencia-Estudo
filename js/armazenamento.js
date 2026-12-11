@@ -16,6 +16,9 @@ export const LIMITE_OBS = 5000;
 export const PREVIA_OBS = 160;
 export const MAX_PROVAS = 3000;
 export const LIMITE_PROVA_TXT = 300;
+/** Tipos de avaliação (escola e faculdade). */
+export const TIPOS_PROVA = ['P1', 'P2', 'P3', 'P4', 'Exame final', 'Recuperação', 'Trabalho', 'Seminário', 'Simulado', 'Lista', 'Prova prática'];
+export const MESES_SEMESTRE_PADRAO = { semestre1: 2, semestre2: 8 };
 export const LIMITE_MATERIA = 40;
 export const MAX_SESSAO_MIN = 16 * 60;
 export const MAX_DIA_MIN = 24 * 60;
@@ -23,7 +26,7 @@ export const MAX_MATERIAS = 40;
 export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', semestre1: 2, semestre2: 8, mediaAprovacao: 6, mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
 export const TAMANHOS_TEXTO = { normal: 'Normal', grande: 'Grande', enorme: 'Muito grande' };
 export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
 export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
@@ -98,7 +101,8 @@ export function limparTexto(t, max) {
   return String(t ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, max);
 }
 export const nomeMateria = (t) => limparTexto(t, LIMITE_MATERIA).replace(/\s+/g, ' ').trim();
-const chaveMateria = (t) => nomeMateria(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** Nome comparável: ignora maiúsculas, acentos e espaços extras ("Matematica" = "Matemática"). */
+export const chaveMateria = (t) => nomeMateria(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /* ---------- Registros (sessões de estudo) ---------- */
 const ordenar = (a, b) => a.data.localeCompare(b.data) || (a.inicio || '').localeCompare(b.inicio || '') || a.id.localeCompare(b.id);
@@ -271,6 +275,12 @@ export function salvarRegistro(dados) {
   const i = lista.findIndex((x) => x.id === dados.id);
   const totalDia = lista.filter((x) => x.data === v.registro.data && x.id !== dados.id).reduce((s, x) => s + x.minutos, 0);
   if (totalDia + v.registro.minutos > MAX_DIA_MIN) return { ok: false, erros: [`Esse dia já tem ${Math.floor(totalDia / 60)}h ${totalDia % 60}min registrados; o total não pode passar de 24 horas.`] };
+  if (i < 0) {
+    // Evita a mesma sessão duas vezes (toque duplo, ou registrada no painel e depois no formulário).
+    const sig = assinatura(v.registro);
+    const igual = lista.find((x) => assinatura(x) === sig && (v.registro.inicio || (x.criadoEm && Date.now() - Date.parse(x.criadoEm) < 5 * 60000)));
+    if (igual) return { ok: false, repetida: igual, erros: [`Essa sessão já está registrada (${igual.materia}, ${igual.minutos} min${igual.inicio ? ' às ' + igual.inicio : ''}). Não salvei de novo para não ficar repetida.`] };
+  }
   if (i >= 0) { v.registro.criadoEm = lista[i].criadoEm; lista[i] = v.registro; } else lista.push(v.registro);
   garantirMateria(v.registro.materia);
   const ok = salvarRegistros(lista);
@@ -393,7 +403,14 @@ export function alternarDicaPraticando(id) {
 }
 
 /* ---------- Provas marcadas no calendário ---------- */
-/** Valida uma prova: {id, data, materia, titulo, hora, obs}. Pode ser em qualquer data (inclusive futura). */
+/** Lê número com vírgula ou ponto ("7,5"). '' / null → null; inválido → NaN. */
+export function lerNumero(v) {
+  if (v === '' || v == null) return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : NaN;
+}
+const arred = (n) => Math.round(n * 100) / 100;
+/** Valida uma prova: {id, data, materia, titulo, tipo, hora, obs, nota, notaMax, peso}. Pode ser em qualquer data (inclusive futura). */
 export function validarProva(p) {
   if (!p || typeof p !== 'object') return { ok: false, erros: ['Prova inválida.'] };
   const erros = [];
@@ -403,10 +420,18 @@ export function validarProva(p) {
   if (!materia && !titulo) erros.push('Diga de qual matéria é a prova.');
   const hora = p.hora === '' || p.hora == null ? null : p.hora;
   if (hora !== null && !horaValida(hora)) erros.push('Horário inválido.');
+  const tipo = limparTexto(p.tipo, 30).replace(/\s+/g, ' ').trim();
+  let notaMax = lerNumero(p.notaMax); if (notaMax === null) notaMax = 10;
+  if (!(notaMax > 0 && notaMax <= 1000)) { erros.push('O valor da prova deve ser entre 0,1 e 1000 (ex.: 10 ou 100).'); notaMax = 10; }
+  const nota = lerNumero(p.nota);
+  if (Number.isNaN(nota) || (nota !== null && (nota < 0 || nota > notaMax))) erros.push(`A nota deve ser um número de 0 a ${String(arred(notaMax)).replace('.', ',')}.`);
+  let peso = lerNumero(p.peso); if (peso === null) peso = 1;
+  if (!(peso > 0 && peso <= 100)) erros.push('O peso deve ser um número maior que 0 (ex.: 1, 2 ou 0,4).');
   if (erros.length) return { ok: false, erros };
   return { ok: true, prova: {
     id: typeof p.id === 'string' && /^[\w-]{2,40}$/.test(p.id) ? p.id : 'p' + novoId().slice(1),
-    data: p.data, materia, titulo, hora: hora ? hora.slice(0, 5) : null, obs: limparTexto(p.obs, LIMITE_PROVA_TXT).trim(),
+    data: p.data, materia, titulo, tipo, hora: hora ? hora.slice(0, 5) : null, obs: limparTexto(p.obs, LIMITE_PROVA_TXT).trim(),
+    nota: nota === null ? null : arred(nota), notaMax: arred(notaMax), peso: arred(peso),
   } };
 }
 export function provas() {
@@ -419,6 +444,9 @@ function gravarProvas(l) { const ok = gravar(CH.provas, l.slice(-MAX_PROVAS)); n
 export function salvarProva(dados) {
   const v = validarProva(dados); if (!v.ok) return v;
   const l = provas(); const i = l.findIndex((x) => x.id === v.prova.id);
+  const sig = assinaturaProva(v.prova);
+  const igual = l.find((x) => x.id !== v.prova.id && assinaturaProva(x) === sig);
+  if (igual) return { ok: false, repetida: igual, erros: [`${nomeProva(igual)} já está marcada para ${igual.data.split('-').reverse().join('/')}. Para mudar algo, use o botão Editar dela.`] };
   if (i < 0 && l.length >= MAX_PROVAS) return { ok: false, erros: [`Limite de ${MAX_PROVAS} provas. Apague provas antigas.`] };
   if (i >= 0) l[i] = v.prova; else l.push(v.prova);
   if (v.prova.materia) garantirMateria(v.prova.materia);
@@ -426,10 +454,46 @@ export function salvarProva(dados) {
   return { ok: true, prova: v.prova, editado: i >= 0 };
 }
 export function excluirProva(id) { const l = provas(); const n = l.filter((p) => p.id !== id); if (n.length !== l.length) gravarProvas(n); }
+/** Mesma prova = mesmo dia, mesma matéria e mesmo tipo/nome (sem diferenciar maiúsculas e acentos). */
+export const assinaturaProva = (p) => `${p.data}|${chaveMateria(p.materia || '')}|${chaveMateria(p.tipo || '')}|${chaveMateria(p.titulo || '')}`;
 export const provasDoDia = (iso) => provas().filter((p) => p.data === iso);
 /** Próximas provas a partir de hoje (inclui hoje). */
 export const proximasProvas = (n = 5) => { const h = hojeISO(); return provas().filter((p) => p.data >= h).slice(0, n); };
-export const nomeProva = (p) => p.titulo || `Prova de ${p.materia}`;
+export const nomeProva = (p) => p.titulo || (p.tipo ? (p.materia ? `${p.tipo} de ${p.materia}` : p.tipo) : `Prova de ${p.materia}`);
+/** Lança (ou apaga, com null) só a nota de uma prova. */
+export function lancarNota(id, nota, notaMax) {
+  const p = provas().find((x) => x.id === id); if (!p) return { ok: false, erros: ['Prova não encontrada.'] };
+  return salvarProva({ ...p, nota, notaMax: notaMax == null || notaMax === '' ? p.notaMax : notaMax });
+}
+
+/* ---------- Semestres (faculdade) ---------- */
+/** Meses em que começam o 1º e o 2º semestre (preferências; padrão fevereiro e agosto). */
+export function mesesSemestre() {
+  const p = prefs(); let s1 = +p.semestre1, s2 = +p.semestre2;
+  if (!(s1 >= 1 && s1 <= 12 && s2 >= 1 && s2 <= 12 && s1 < s2)) ({ semestre1: s1, semestre2: s2 } = MESES_SEMESTRE_PADRAO);
+  return { s1, s2 };
+}
+const fimMes = (a, m) => `${a}-${String(m).padStart(2, '0')}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`;
+const iniMes = (a, m) => `${a}-${String(m).padStart(2, '0')}-01`;
+/** Semestre de um dia: {chave:'2026.2', ano, n, inicio, fim, rotulo}. Meses antes do 1º semestre contam no 2º do ano anterior. */
+export function semestreDe(iso) {
+  const { s1, s2 } = mesesSemestre();
+  const a = +iso.slice(0, 4), m = +iso.slice(5, 7);
+  const [ano, n] = m >= s2 ? [a, 2] : m >= s1 ? [a, 1] : [a - 1, 2];
+  return semestre(ano, n);
+}
+export function semestre(ano, n) {
+  const { s1, s2 } = mesesSemestre();
+  const inicio = n === 1 ? iniMes(ano, s1) : iniMes(ano, s2);
+  const fim = n === 1 ? fimMes(ano, s2 - 1) : s1 === 1 ? fimMes(ano, 12) : fimMes(ano + 1, s1 - 1);
+  return { chave: `${ano}.${n}`, ano, n, inicio, fim, rotulo: `${n}º semestre de ${ano}` };
+}
+/** Média (0–10) das notas lançadas, ponderada pelo peso. null se nenhuma nota. */
+export function mediaProvas(lista) {
+  let s = 0, p = 0;
+  for (const x of lista) if (x.nota != null) { s += (x.nota / x.notaMax) * 10 * x.peso; p += x.peso; }
+  return p ? s / p : null;
+}
 
 /** Renomeia uma matéria em tudo: lista, sessões já registradas e provas. */
 export function renomearMateria(antigo, novo) {
@@ -511,9 +575,13 @@ export function aplicarBackup(analise, modo = 'mesclar') {
   }
   if (Array.isArray(analise.provas)) {
     const atuais = modo === 'substituir' ? [] : provas();
-    const sig = (p) => `${p.data}|${chaveMateria(p.materia)}|${p.titulo}`;
-    const ids = new Set(atuais.map((p) => p.id)), sigs = new Set(atuais.map(sig));
-    analise.provas.forEach((p) => { if (!ids.has(p.id) && !sigs.has(sig(p))) { atuais.push(p); ids.add(p.id); sigs.add(sig(p)); } });
+    // A mesma prova (mesmo id ou mesmo dia/matéria/tipo) não entra duas vezes; se só a cópia tem a nota, a nota vem junto.
+    const porChave = new Map(); atuais.forEach((p) => { porChave.set('id:' + p.id, p); porChave.set(assinaturaProva(p), p); });
+    analise.provas.forEach((p) => {
+      const ja = porChave.get('id:' + p.id) || porChave.get(assinaturaProva(p));
+      if (ja) { if (ja.nota == null && p.nota != null) { ja.nota = p.nota; ja.notaMax = p.notaMax; ja.peso = p.peso; } return; }
+      atuais.push(p); porChave.set('id:' + p.id, p); porChave.set(assinaturaProva(p), p);
+    });
     gravar(CH.provas, atuais.slice(-MAX_PROVAS));
   }
   if (analise.metas && typeof analise.metas === 'object') salvarMetas({ ...metas(), ...analise.metas });
@@ -524,6 +592,8 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     if (['escuro', 'claro', 'sistema'].includes(p.tema)) novo.tema = p.tema;
     if (['normais', 'reduzidas', 'desligadas'].includes(p.animacoes)) novo.animacoes = p.animacoes;
     if (p.texto in TAMANHOS_TEXTO) novo.texto = p.texto;
+    for (const k of ['semestre1', 'semestre2']) if (Number.isInteger(p[k]) && p[k] >= 1 && p[k] <= 12) novo[k] = p[k];
+    if (typeof p.mediaAprovacao === 'number' && p.mediaAprovacao >= 0 && p.mediaAprovacao <= 10) novo.mediaAprovacao = p.mediaAprovacao;
     if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
     gravar(CH.prefs, { ...prefs(), ...novo, boasVindas: true });
   }

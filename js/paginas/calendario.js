@@ -2,20 +2,15 @@
    Fevereiro tem 29 dias em anos bissextos (calculado, nunca fixo). */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros, corMateria, materias, provas, provasDoDia, proximasProvas, salvarProva, excluirProva, nomeProva, obsCompleta, PREVIA_OBS, LIMITE_MATERIA, LIMITE_PROVA_TXT } from '../armazenamento.js';
+import { registros, corMateria, provas, provasDoDia, proximasProvas, excluirProva, nomeProva, obsCompleta, PREVIA_OBS } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, $$, esc, botaoAjuda, aviso, confirmar } from '../ui.js';
+import { htmlFormProva, ligarFormProva, quandoProva, textoNota } from '../componentes/formProva.js';
 
 let atual = null; // {a, m}
 let visao = 'mes';
 let selecionado = null;
 let formProva = null; // null | {id?} prova sendo marcada/editada no dia selecionado
-
-/** "hoje", "amanhã", "em 5 dias", "há 3 dias" */
-function quandoProva(iso) {
-  const n = D.diferencaDias(D.hojeISO(), iso);
-  return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n > 1 ? `em ${n} dias` : n === -1 ? 'ontem' : `há ${-n} dias`;
-}
 
 /** Intensidade do dia em relação à meta: q1 (<50%), q2 (50–99%), q3 (meta), q4 (150%+). */
 const nivel = (min, meta) => (!min ? 'cinza' : min >= meta * 1.5 ? 'q4' : min >= meta ? 'q3' : min >= meta * 0.5 ? 'q2' : 'q1');
@@ -165,7 +160,8 @@ export function montar(el, params) {
         <span class="prova-dia"><b>${D.lerData(p.data).d}</b><small>${D.MESES_CURTOS[D.lerData(p.data).m - 1]}</small></span>
         <span class="prova-info"><b>${esc(nomeProva(p))}</b><small>${esc(D.fmtDataLonga(p.data))}${p.hora ? ' · às ' + p.hora : ''}</small></span>
         <span class="pilula ${D.diferencaDias(D.hojeISO(), p.data) <= 3 ? 'amarelo' : ''}">${quandoProva(p.data)}</span></button></li>`).join('')}</ul>`
-      : '<p class="mini">Nenhuma prova marcada. Toque em <b>Marcar prova</b> ou em um dia do calendário.</p>'}`;
+      : '<p class="mini">Nenhuma prova marcada. Toque em <b>Marcar prova</b> ou em um dia do calendário.</p>'}
+      <a class="link-btn" href="#provas">${icone('capelo')} Notas e média do semestre</a>`;
   }
   $('#cal-provas', el).addEventListener('click', (e) => {
     const b = e.target.closest('[data-ir-prova]'); if (!b) return;
@@ -288,28 +284,23 @@ export function montar(el, params) {
     const lista = provasDoDia(selecionado);
     const pf = formProva;
     const editando = pf && pf.id ? lista.find((p) => p.id === pf.id) : null;
-    const mats = materias();
-    const form = pf ? `<form class="prova-form" id="prova-form" novalidate>
-        <h3>${editando ? 'Editar prova' : 'Marcar prova'} · ${esc(D.fmtData(selecionado))}</h3>
-        <div class="campo"><label for="pv-mat">Matéria da prova</label><input id="pv-mat" list="pv-lista" maxlength="${LIMITE_MATERIA}" autocomplete="off" placeholder="ex.: Matemática" value="${esc(editando ? editando.materia : '')}"><datalist id="pv-lista">${mats.map((m) => `<option value="${esc(m.nome)}">`).join('')}</datalist></div>
-        ${mats.length ? `<div class="chips-escolha" id="pv-chips">${mats.slice(0, 12).map((m) => `<button type="button" data-pv-mat="${esc(m.nome)}" aria-pressed="${editando && editando.materia === m.nome}"><i class="ponto" style="background:${m.cor}"></i>${esc(m.nome)}</button>`).join('')}</div>` : ''}
-        <div class="linha-campos">
-          <div class="campo"><label for="pv-data">Dia</label><input type="date" id="pv-data" value="${selecionado}"></div>
-          <div class="campo"><label for="pv-hora">Horário <span class="muted">(opcional)</span></label><input type="time" id="pv-hora" value="${editando && editando.hora ? editando.hora : ''}"></div>
-        </div>
-        <div class="campo"><label for="pv-tit">Nome da prova <span class="muted">(opcional)</span></label><input id="pv-tit" maxlength="80" placeholder="ex.: Prova bimestral, Simulado, ENEM" value="${esc(editando ? editando.titulo : '')}"></div>
-        <div class="campo"><label for="pv-obs">O que vai cair <span class="muted">(opcional)</span></label><textarea id="pv-obs" rows="3" maxlength="${LIMITE_PROVA_TXT}" placeholder="ex.: capítulos 3 e 4, trazer calculadora">${esc(editando ? editando.obs : '')}</textarea></div>
-        <div class="erros" id="pv-erros" role="alert"></div>
-        <div class="form-acoes"><button type="submit" class="btn btn-primario">${icone('check')} ${editando ? 'Salvar alterações' : 'Salvar prova'}</button><button type="button" class="btn btn-fantasma" data-pv-cancelar>Cancelar</button></div>
-      </form>` : '';
+    const form = pf ? htmlFormProva({ prova: editando, data: selecionado }) : '';
     const itens = lista.filter((p) => !editando || p.id !== editando.id).map((p) => `<li class="prova-dia-item" data-pv="${p.id}">
         <span class="prova-selo" aria-hidden="true">Prova</span>
-        <span class="ds-info"><b>${esc(nomeProva(p))}</b><small>${p.hora ? 'às ' + p.hora + ' · ' : ''}${quandoProva(p.data)}${p.titulo && p.materia ? ' · ' + esc(p.materia) : ''}</small>${p.obs ? `<small class="prova-obs">${esc(p.obs)}</small>` : ''}</span>
+        <span class="ds-info"><b>${esc(nomeProva(p))}</b><small>${p.hora ? 'às ' + p.hora + ' · ' : ''}${quandoProva(p.data)}${p.titulo && p.materia ? ' · ' + esc(p.materia) : ''}${p.nota != null ? ' · nota ' + textoNota(p) : ''}${p.peso !== 1 ? ' · peso ' + String(p.peso).replace('.', ',') : ''}</small>${p.obs ? `<small class="prova-obs">${esc(p.obs)}</small>` : ''}</span>
         <span class="prova-acoes"><button type="button" class="btn-icone" data-pv-editar="${p.id}" aria-label="Editar ${esc(nomeProva(p))}" title="Editar">${icone('editar')}</button><button type="button" class="btn-icone perigo" data-pv-apagar="${p.id}" aria-label="Apagar ${esc(nomeProva(p))}" title="Apagar">${icone('lixo')}</button></span></li>`).join('');
     return `${itens ? `<ul class="det-provas">${itens}</ul>` : ''}${form || `<button type="button" class="btn btn-sec btn-bloco" data-pv-nova>${icone('plus')} ${lista.length ? 'Marcar outra prova neste dia' : 'Marcar prova neste dia'}</button>`}`;
   }
 
   function detalhe() {
+    desenharDetalhe();
+    if (formProva) ligarFormProva($('#cal-detalhe', el), { id: formProva.id || null, aoCancelar: () => { formProva = null; detalhe(); }, aoSalvar: (r) => {
+      formProva = null;
+      aviso(`${nomeProva(r.prova)} ${r.editado ? 'atualizada' : 'marcada'} para ${D.fmtData(r.prova.data)} (${quandoProva(r.prova.data)}).`);
+      const x = D.lerData(r.prova.data); atual = { a: x.a, m: x.m }; selecionado = r.prova.data; render();
+    } });
+  }
+  function desenharDetalhe() {
     const box = $('#cal-detalhe', el);
     if (visao === 'ano') { box.hidden = true; return; }
     box.hidden = false;
@@ -343,9 +334,7 @@ export function montar(el, params) {
   det.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.closest('[data-pv-nova]')) { formProva = {}; detalhe(); $('#pv-mat', el)?.focus(); return; }
-    if (t.closest('[data-pv-cancelar]')) { formProva = null; detalhe(); return; }
     const ed = t.closest('[data-pv-editar]'); if (ed) { formProva = { id: ed.dataset.pvEditar }; detalhe(); $('#pv-mat', el)?.focus(); return; }
-    const chip = t.closest('[data-pv-mat]'); if (chip) { $('#pv-mat', el).value = chip.dataset.pvMat; $$('[data-pv-mat]', el).forEach((b) => b.setAttribute('aria-pressed', b === chip)); return; }
     const ap = t.closest('[data-pv-apagar]');
     if (ap) {
       const p = provas().find((x) => x.id === ap.dataset.pvApagar); if (!p) return;
@@ -360,16 +349,5 @@ export function montar(el, params) {
       const span = ler.previousElementSibling; span.classList.add('ds-obs-toda'); span.textContent = `“${txt}”`; ler.remove();
     }
   });
-  det.addEventListener('submit', (e) => {
-    if (e.target.id !== 'prova-form') return;
-    e.preventDefault();
-    const dados = { id: formProva && formProva.id, data: $('#pv-data', el).value, materia: $('#pv-mat', el).value, titulo: $('#pv-tit', el).value, hora: $('#pv-hora', el).value || null, obs: $('#pv-obs', el).value };
-    const r = salvarProva(dados);
-    if (!r.ok) { $('#pv-erros', el).innerHTML = `<ul>${r.erros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; return; }
-    formProva = null;
-    aviso(`${nomeProva(r.prova)} ${r.editado ? 'atualizada' : 'marcada'} para ${D.fmtData(r.prova.data)} (${quandoProva(r.prova.data)}).`);
-    const x = D.lerData(r.prova.data); atual = { a: x.a, m: x.m }; selecionado = r.prova.data; render();
-  });
-
   render();
 }

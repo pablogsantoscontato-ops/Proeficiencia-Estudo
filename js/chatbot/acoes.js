@@ -12,6 +12,7 @@ export const PAGINAS_CHAT = [
   { id: 'registrar', nome: 'Registrar estudo', termos: ['registrar', 'registro', 'formulario', 'historico', 'sessoes'] },
   { id: 'estatisticas', nome: 'Estatísticas', termos: ['estatistica', 'grafico', 'numeros'] },
   { id: 'calendario', nome: 'Calendário', termos: ['calendario'] },
+  { id: 'provas', nome: 'Provas e notas', termos: ['prova', 'notas', 'semestre', 'faculdade'] },
   { id: 'metas', nome: 'Metas e matérias', termos: ['meta', 'materia', 'progresso'] },
   { id: 'foco', nome: 'Timer de foco', termos: ['timer', 'foco', 'pomodoro', 'cronometro'] },
   { id: 'perguntas', nome: 'Perguntas (FAQ)', termos: ['faq', 'pergunta', 'duvida'] },
