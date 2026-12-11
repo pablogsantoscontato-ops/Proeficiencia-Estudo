@@ -2,7 +2,7 @@
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { botaoSelecionar, barraSelecao, ajustarParcial, caixaItem } from '../componentes/selecao.js';
-import { registros, registroPorId, excluirRegistro, excluirVarios, materias, corMateria, LIMITE_OBS, LIMITE_MATERIA, DATA_MINIMA, nomeMateria } from '../armazenamento.js';
+import { registros, registroPorId, excluirRegistro, excluirVarios, materias, corMateria, LIMITE_OBS, LIMITE_MATERIA, DATA_MINIMA, nomeMateria, obsCompleta, procurarAnotacoes, PREVIA_OBS } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { esc, $, $$, aviso, confirmar, debounce, botaoAjuda, vazio, normalizar } from '../ui.js';
 import { salvarSessao, TEMPOS_RAPIDOS } from '../registroRapido.js';
@@ -12,7 +12,7 @@ let estado;
 
 export function montar(el, params) {
   const hoje = D.hojeISO();
-  estado = { editando: null, ordem: 'recentes', limite: POR_PAGINA, filtroMat: '', filtroTxt: '', filtroData: '' };
+  estado = { editando: null, ordem: 'recentes', limite: POR_PAGINA, filtroMat: '', filtroTxt: '', filtroData: '', idsNotas: null };
   const mats = materias();
 
   el.innerHTML = `
@@ -42,8 +42,9 @@ export function montar(el, params) {
           ${C.FOCOS.map((s) => `<label class="sens"><input type="radio" name="foco" value="${s.v}"><span><i class="sens-n">${s.v}</i>${s.rotulo}</span></label>`).join('')}
         </div></fieldset>
       <div class="campo"><label for="f-obs">O que você estudou? <span class="muted">(opcional)</span></label>
-        <textarea id="f-obs" maxlength="${LIMITE_OBS}" rows="4" placeholder="Ex.: Aprendi sobre função do 2º grau (fórmula de Bhaskara) e fiz 15 exercícios."></textarea>
-        <span class="contador" id="contador" aria-live="polite">0 / ${LIMITE_OBS}</span></div>
+        <span class="dica">Escreva à vontade: cabem até ${LIMITE_OBS.toLocaleString('pt-BR')} caracteres (umas duas páginas). O site continua leve mesmo com anos de anotações.</span>
+        <textarea id="f-obs" maxlength="${LIMITE_OBS}" rows="5" placeholder="Ex.: Aprendi sobre função do 2º grau (fórmula de Bhaskara) e fiz 15 exercícios."></textarea>
+        <span class="contador" id="contador" aria-live="polite">0 / ${LIMITE_OBS.toLocaleString('pt-BR')}</span></div>
       <div class="previa" id="previa" aria-live="polite"></div>
       <div class="erros" id="erros" role="alert"></div>
       <div class="form-acoes">
@@ -77,7 +78,7 @@ export function montar(el, params) {
   function porMinutos(min) { f('f-h').value = min >= 60 ? Math.floor(min / 60) : ''; f('f-m').value = min % 60 || (min >= 60 ? '' : 0); }
   function contador() {
     const n = f('f-obs').value.length;
-    const c = f('contador'); c.textContent = `${n} / ${LIMITE_OBS}`;
+    const c = f('contador'); c.textContent = `${n.toLocaleString('pt-BR')} / ${LIMITE_OBS.toLocaleString('pt-BR')}`;
     c.classList.toggle('quase', n > LIMITE_OBS * 0.9);
   }
 
@@ -87,7 +88,7 @@ export function montar(el, params) {
     f('f-data').value = data && D.dataValida(data) && data <= hoje ? data : hoje;
     if (vazio) { f('f-mat').value = ''; f('f-h').value = ''; f('f-m').value = ''; }
     else { f('f-mat').value = mats[0]?.nome || ''; porMinutos(30); }
-    f('f-ini').value = ''; f('f-obs').value = '';
+    f('f-ini').value = ''; f('f-obs').value = ''; f('f-obs').disabled = false; f('salvar').disabled = false;
     $$('input[name="foco"]', el).forEach((r) => (r.checked = false));
     f('form-tit').innerHTML = `${icone('registrar')} Nova sessão`;
     f('cancelar-ed').hidden = true; f('erros').innerHTML = '';
@@ -96,6 +97,11 @@ export function montar(el, params) {
   const preencherEdicao = (r) => {
     estado.editando = r;
     f('f-data').value = r.data; f('f-mat').value = r.materia; porMinutos(r.minutos); f('f-ini').value = r.inicio || ''; f('f-obs').value = r.obs || '';
+    if (r.obsLonga) { // o texto inteiro fica no banco: busca antes de deixar salvar, para não cortar a anotação
+      const obs = f('f-obs'), btn = f('salvar');
+      obs.disabled = true; btn.disabled = true; obs.value = 'Carregando a anotação…';
+      obsCompleta(r).then((t) => { if (estado.editando !== r) return; obs.value = t; obs.disabled = false; btn.disabled = false; contador(); });
+    } else { f('f-obs').disabled = false; f('salvar').disabled = false; }
     $$('input[name="foco"]', el).forEach((x) => (x.checked = +x.value === r.foco));
     f('form-tit').innerHTML = `${icone('editar')} Editando: ${esc(r.materia)} em ${D.fmtData(r.data)}`;
     f('cancelar-ed').hidden = false; f('erros').innerHTML = '';
@@ -179,7 +185,8 @@ export function montar(el, params) {
     if (estado.filtroTxt) {
       const iso = D.brParaISO(estado.filtroTxt);
       const t = normalizar(estado.filtroTxt);
-      lista = lista.filter((r) => (iso && r.data === iso) || D.fmtData(r.data).includes(estado.filtroTxt) || normalizar(r.obs || '').includes(t) || normalizar(r.materia).includes(t));
+      const nas = estado.idsNotas;
+      lista = lista.filter((r) => (iso && r.data === iso) || D.fmtData(r.data).includes(estado.filtroTxt) || normalizar(r.obs || '').includes(t) || normalizar(r.materia).includes(t) || (nas && nas.has(r.id)));
     }
     if (estado.ordem === 'recentes') lista.reverse();
     else if (estado.ordem === 'longos') lista.sort((a, b) => b.minutos - a.minutos);
@@ -200,7 +207,7 @@ export function montar(el, params) {
         <div class="hist-info">
           <b>${esc(r.materia)} <span class="muted">· ${esc(D.fmtDataMedia(r.data))}</span>${r.demo ? ' <span class="pilula roxo">demo</span>' : ''}</b>
           <span class="mini">${r.inicio ? 'começou ' + r.inicio : 'sem horário'}${r.foco ? ' · ' + esc(C.rotuloFoco(r.foco)) : ''}</span>
-          ${r.obs ? `<span class="mini hist-obs">“${esc(r.obs)}”</span>` : ''}
+          ${r.obs ? `<span class="mini hist-obs">“${esc(r.obs.length > PREVIA_OBS ? r.obs.slice(0, PREVIA_OBS) : r.obs)}${r.obsLonga || r.obs.length > PREVIA_OBS ? '…' : ''}”</span>${r.obsLonga || r.obs.length > PREVIA_OBS ? `<button type="button" class="link-btn" data-acao="ler">Ler anotação inteira</button>` : ''}` : ''}
         </div>
         <b class="hist-dur">${D.fmtDur(r.minutos, true)}</b>
         <div class="hist-acoes">
@@ -251,6 +258,14 @@ export function montar(el, params) {
     }
     const b = e.target.closest('[data-acao]'); if (!b) return;
     const r = registroPorId(b.closest('[data-id]').dataset.id); if (!r) return;
+    if (b.dataset.acao === 'ler') {
+      const span = b.previousElementSibling;
+      b.disabled = true; b.textContent = 'Carregando…';
+      const t = await obsCompleta(r);
+      span.classList.add('hist-obs-toda'); span.textContent = `“${t}”`;
+      b.remove();
+      return;
+    }
     if (b.dataset.acao === 'editar') { preencherEdicao(r); f('form-reg').scrollIntoView({ behavior: 'smooth', block: 'start' }); f('f-mat').focus({ preventScroll: true }); return; }
     const ok = await confirmar({ titulo: 'Excluir sessão?', texto: `${D.fmtDur(r.minutos)} de ${r.materia} em ${D.fmtData(r.data)} serão removidos. As estatísticas serão atualizadas.`, ok: 'Excluir', perigo: true });
     if (!ok) return;
@@ -264,7 +279,13 @@ export function montar(el, params) {
   });
   f('h-mat').addEventListener('change', (e) => { estado.filtroMat = e.target.value; estado.limite = POR_PAGINA; renderHistorico(); });
   f('h-data').addEventListener('input', (e) => { estado.filtroData = e.target.value; estado.limite = POR_PAGINA; renderHistorico(); });
-  f('h-txt').addEventListener('input', debounce((e) => { estado.filtroTxt = e.target.value.trim(); estado.limite = POR_PAGINA; renderHistorico(); }, 200));
+  f('h-txt').addEventListener('input', debounce((e) => {
+    const txt = e.target.value.trim();
+    estado.filtroTxt = txt; estado.idsNotas = null; estado.limite = POR_PAGINA; renderHistorico();
+    // procura também dentro das anotações inteiras (guardadas no banco)
+    const t = normalizar(txt);
+    if (t.length >= 3) procurarAnotacoes(t, normalizar).then((ids) => { if (estado.filtroTxt !== txt || !ids.size) return; estado.idsNotas = ids; renderHistorico(); });
+  }, 250));
   f('h-ord').addEventListener('change', (e) => { estado.ordem = e.target.value; renderHistorico(); });
 
   const alvo = params.id ? registroPorId(params.id) : null;

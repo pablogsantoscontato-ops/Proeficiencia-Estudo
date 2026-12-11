@@ -3,8 +3,9 @@
    ========================================================== */
 import { PAGINAS, lerRota, ir } from './rotas.js';
 import { icone, logo } from './icones.js';
-import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc } from './ui.js';
-import { prefs, salvarPrefs, aoMudar, registros, migrarArmazenamento } from './armazenamento.js';
+import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc, aviso } from './ui.js';
+import { prefs, salvarPrefs, aoMudar, registros, migrarArmazenamento, iniciarArmazenamento } from './armazenamento.js';
+import { aoMudarFora } from './bd.js';
 import { destruirTodos } from './graficos.js';
 import { iniciarMascote, atualizarMascote } from './mascote.js';
 import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
@@ -171,8 +172,9 @@ function protegerDados() {
   } catch { /* navegador sem suporte: segue normal */ }
 }
 
-function iniciar() {
+async function iniciar() {
   migrarArmazenamento();
+  await iniciarArmazenamento(); // sessões ficam no banco do navegador (IndexedDB); sem ele, segue no localStorage
   aplicarPreferenciasVisuais();
   $('#logo-pc').innerHTML = logo(36);
   $('#logo-movel').innerHTML = logo(34);
@@ -210,6 +212,8 @@ function iniciar() {
   });
   /* Alterações feitas em outra aba do mesmo navegador */
   window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith('proficiency:') && !e.key.endsWith(':foco-estado')) location.reload(); });
+  aoMudarFora(() => location.reload());
+  window.addEventListener('proficiency:erro-gravar', () => aviso('Não foi possível salvar no navegador. O espaço pode estar cheio: baixe uma cópia em Configurações.', 'erro', 7000));
   window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (prefs().tema === 'sistema') { aplicarPreferenciasVisuais(); rotuloTema(); navegar(); } });
 
   iniciarMascote();

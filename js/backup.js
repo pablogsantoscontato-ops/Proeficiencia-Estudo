@@ -3,7 +3,7 @@
 import * as A from './armazenamento.js';
 import { hojeISO } from './datas.js';
 
-export const TAMANHO_MAX = 15 * 1024 * 1024;
+export const TAMANHO_MAX = 300 * 1024 * 1024; // anotações longas por décadas podem passar de 50 MB
 
 export function baixar(nome, texto, tipo = 'application/json') {
   const blob = new Blob([texto], { type: tipo + ';charset=utf-8' });
@@ -15,16 +15,16 @@ export function baixar(nome, texto, tipo = 'application/json') {
 
 const marcarBackup = () => { try { A.salvarPrefs({ ultimoBackup: new Date().toISOString(), lembreteBackupAte: null }); } catch { /* ignora */ } };
 
-export function baixarBackup() {
+export async function baixarBackup() {
   const nome = `proficiency-study-backup-${hojeISO()}.json`;
-  baixar(nome, JSON.stringify(A.exportarBackup()));
+  baixar(nome, JSON.stringify(await A.exportarBackup()));
   marcarBackup();
   return nome;
 }
 
-export function baixarCSV() {
+export async function baixarCSV() {
   const nome = `proficiency-study-sessoes-${hojeISO()}.csv`;
-  baixar(nome, A.exportarCSV(), 'text/csv');
+  baixar(nome, await A.exportarCSV(), 'text/csv');
   marcarBackup();
   return nome;
 }
@@ -89,7 +89,7 @@ const pareceJSON = (t) => /^\s*[[{]/.test(t);
 export async function lerArquivo(arq) {
   try {
     if (!arq) return { ok: false, erro: 'Nenhum arquivo selecionado.' };
-    if (arq.size > TAMANHO_MAX) return { ok: false, erro: 'Arquivo muito grande (máximo de 15 MB).' };
+    if (arq.size > TAMANHO_MAX) return { ok: false, erro: 'Arquivo muito grande (máximo de 300 MB).' };
     if (!arq.size) return { ok: false, erro: 'O arquivo está vazio.' };
     const ext = (/\.([a-z0-9]+)$/i.exec(arq.name || '') || [])[1]?.toLowerCase() || '';
     if (ext && !['json', 'csv', 'tsv', 'txt'].includes(ext)) return { ok: false, erro: 'Formato não reconhecido. Use o arquivo .json ("Baixar cópia dos meus dados") ou uma planilha .csv.' };

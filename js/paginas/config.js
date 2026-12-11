@@ -59,6 +59,8 @@ export function montar(el) {
       <div class="campo"><label for="c-nome">Seu nome (opcional, usado na saudação)</label><input id="c-nome" maxlength="40" value="${esc(p.nome)}" placeholder="Como quer ser chamado(a)?" autocomplete="given-name"></div>
       <div class="alternar"><div><b>Tema</b><small>Escuro, claro ou igual ao sistema</small></div>
         <div class="segmentos" id="c-tema">${[['escuro', 'Escuro'], ['claro', 'Claro'], ['sistema', 'Sistema']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.tema === v}" class="${p.tema === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
+      <div class="alternar"><div><b>Tamanho do texto</b><small>Deixa letras e botões maiores em todo o site</small></div>
+        <div class="segmentos" id="c-texto">${Object.entries(A.TAMANHOS_TEXTO).map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.texto === v}" class="${p.texto === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
       <div class="alternar"><div><b>Animações</b><small>Reduza ou desative os movimentos do site</small></div>
         <div class="segmentos" id="c-anim">${[['normais', 'Normais'], ['reduzidas', 'Reduzidas'], ['desligadas', 'Desligadas']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.animacoes === v}" class="${p.animacoes === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
       <div class="alternar"><div><b>Lumi flutuante</b><small>Mostra a corujinha no canto das páginas</small></div>
@@ -81,7 +83,7 @@ export function montar(el) {
 
     <section class="card entra" id="sec-backup">
       <div class="card-cab"><h2>${icone('dados')} Cópia de segurança</h2></div>
-      <p class="mini">Seus dados ficam só neste navegador. Baixe uma cópia para guardar ou para levar a outro celular/computador. A cópia inclui sessões, matérias, metas, timer, preferências, técnicas em prática e a conversa com a Lumi.</p>
+      <p class="mini">Seus dados ficam só neste navegador. Baixe uma cópia para guardar ou para levar a outro celular/computador. A cópia inclui sessões (com as anotações completas), provas marcadas, matérias, metas, timer, preferências, técnicas em prática e a conversa com a Lumi. Depois é só usar <b>Restaurar uma cópia</b> aqui embaixo.</p>
       <div class="botoes-col">
         <button class="btn btn-primario" id="exportar">${icone('download')} Baixar cópia dos meus dados</button>
         <button class="btn btn-sec" id="exportar-csv">${icone('estatisticas')} Baixar planilha (Excel / Google Planilhas)</button>
@@ -103,9 +105,9 @@ export function montar(el) {
     <section class="card entra">
       <div class="card-cab"><h2>${icone('sobre')} Como o sistema funciona</h2></div>
       <ul class="info-lista">
-        <li>Os dados ficam no <b>localStorage</b> deste navegador (prefixo <code>${A.PREFIXO}</code>), sem cadastro e sem servidor.</li>
+        <li>${A.usaBanco() ? 'As sessões ficam no <b>banco do navegador (IndexedDB)</b>, que aguenta décadas de anotações; matérias, metas e provas ficam no <b>localStorage</b>' : 'Os dados ficam no <b>localStorage</b> deste navegador'} (prefixo <code>${A.PREFIXO}</code>), sem cadastro e sem servidor.</li>
         <li>Não há sincronização automática entre dispositivos — use a cópia de segurança.</li>
-        <li>Espaço usado: <b>${kb} KB</b>. Observações têm até ${A.LIMITE_OBS} caracteres; cada dia, no máximo 24 horas de estudo.</li>
+        <li>Espaço usado: <b id="c-uso">${kb} KB</b>. Anotações têm até ${A.LIMITE_OBS.toLocaleString('pt-BR')} caracteres por sessão; cada dia, no máximo 24 horas de estudo.</li>
         <li>Datas tratam anos bissextos; gráficos agrupam por dia, semana, mês ou ano para aguentar até 30 anos de dados.</li>
         <li>Gráficos com Chart.js local, desenhados sob demanda.</li>
         <li>Versão dos dados: ${A.VERSAO_DADOS}.</li>
@@ -114,6 +116,7 @@ export function montar(el) {
   </div>`;
 
   ligarFormMetas(el, render);
+  A.usoTotal().then((b) => { const u = $('#c-uso', el); if (u) u.textContent = b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`; });
 
   $('#c-bv', el).addEventListener('click', async () => (await import('../boasVindas.js')).abrirBoasVindas());
   $('#c-nome', el).addEventListener('change', (e) => { A.salvarPrefs({ nome: e.target.value.trim() }); aviso('Nome salvo.'); });
@@ -124,6 +127,7 @@ export function montar(el) {
   });
   seg('#c-tema', 'tema', 'Tema atualizado.');
   seg('#c-anim', 'animacoes', 'Preferência de animações salva.');
+  seg('#c-texto', 'texto', 'Tamanho do texto atualizado.');
   $('#c-mascote', el).addEventListener('change', (e) => { A.salvarPrefs({ mascote: e.target.checked }); aviso(e.target.checked ? 'Lumi flutuante ativada.' : 'Lumi flutuante oculta.'); });
 
   el.querySelectorAll('[data-demo]').forEach((b) => b.addEventListener('click', () => {
@@ -141,10 +145,10 @@ export function montar(el) {
     const n = A.removerDemonstracao(); aviso(`${pl(n, 'sessão', 'sessões')} de demonstração ${n === 1 ? 'removida' : 'removidas'}.`); render();
   });
 
-  $('#exportar', el).addEventListener('click', () => { const n = B.baixarBackup(); aviso(`Cópia baixada: ${n}`); });
-  $('#exportar-csv', el).addEventListener('click', () => {
+  $('#exportar', el).addEventListener('click', async () => { const n = await B.baixarBackup(); aviso(`Cópia baixada: ${n}`); });
+  $('#exportar-csv', el).addEventListener('click', async () => {
     if (!A.registros().length) { aviso('Ainda não há sessões registradas para a planilha.', 'info'); return; }
-    const n = B.baixarCSV(); aviso(`Planilha baixada: ${n}`);
+    const n = await B.baixarCSV(); aviso(`Planilha baixada: ${n}`);
   });
 
   const rel = $('#relatorio', el), zona = $('#zona-arq', el);
@@ -160,6 +164,7 @@ export function montar(el) {
     if (Array.isArray(an.materias) && an.materias.length) extras.push(`Matérias: ${an.materias.slice(0, 6).map((m) => esc(String(m && m.nome || '').slice(0, 40))).join(', ')}${an.materias.length > 6 ? '…' : ''}`);
     if (an.prefs && typeof an.prefs.nome === 'string' && an.prefs.nome) extras.push(`Nome: ${esc(an.prefs.nome.slice(0, 40))}`);
     if (an.prefs && an.prefs.tema) extras.push(`Tema: ${esc({ escuro: 'escuro', claro: 'claro', sistema: 'do sistema' }[an.prefs.tema] || String(an.prefs.tema).slice(0, 20))}`);
+    if (Array.isArray(an.provas) && an.provas.length) extras.push(`Provas marcadas no calendário: ${an.provas.length.toLocaleString('pt-BR')}`);
     if (an.foco) extras.push('Configuração do timer de foco');
     if (Array.isArray(an.dicas) && an.dicas.length) extras.push(pl(an.dicas.length, 'técnica em prática', 'técnicas em prática'));
     if (an.chat && Array.isArray(an.chat.mensagens) && an.chat.mensagens.length) extras.push(`Conversa com a Lumi (${pl(an.chat.mensagens.length, 'mensagem', 'mensagens')})`);

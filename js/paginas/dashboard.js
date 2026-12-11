@@ -1,12 +1,24 @@
 /* Painel principal */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros, prefs, salvarPrefs, temDemonstracao, corMateria, armazenamentoDisponivel } from '../armazenamento.js';
+import { registros, prefs, salvarPrefs, temDemonstracao, corMateria, armazenamentoDisponivel, proximasProvas, nomeProva } from '../armazenamento.js';
 import { baixarBackup } from '../backup.js';
 import { icone } from '../icones.js';
 import { aviso, esc, anel, animarProgresso, contar, sparkline, $, $$, botaoAjuda, vazio } from '../ui.js';
 import { cardRegistroRapido } from '../registroRapido.js';
 import { graficoSobDemanda, cores, htmlVazio, hexAlpha } from '../graficos.js';
+
+/** Faixa com as provas dos próximos 30 dias (some sozinha quando não há). */
+function faixaProvas() {
+  const hoje = D.hojeISO();
+  const l = proximasProvas(3).filter((p) => D.diferencaDias(hoje, p.data) <= 30);
+  if (!l.length) return '';
+  const q = (iso) => { const n = D.diferencaDias(hoje, iso); return n === 0 ? '<b>hoje</b>' : n === 1 ? '<b>amanhã</b>' : `em <b>${n} dias</b>`; };
+  return `<a class="faixa-provas entra" href="#calendario?data=${l[0].data}">
+    <span class="fp-ic" aria-hidden="true">${icone('alvo')}</span>
+    <span class="fp-txt">${l.map((p) => `<span>${esc(nomeProva(p))} ${q(p.data)} <small>(${D.fmtData(p.data)}${p.hora ? ' às ' + p.hora : ''})</small></span>`).join('')}</span>
+    <span class="fp-ver">Ver no calendário</span></a>`;
+}
 
 /** Aviso para guardar uma cópia: navegadores podem apagar dados de sites pouco usados. */
 function faixaBackup() {
@@ -76,6 +88,7 @@ export function montar(el) {
     </div>
   </section>
   ${temDemonstracao() ? `<div class="faixa-demo entra">${icone('sobre')} Você está vendo <b>dados de demonstração</b>. <a href="#config">Remover em Configurações</a></div>` : ''}
+  ${faixaProvas()}
   ${faixaBackup()}
   <div id="rapido-slot"></div>
 
@@ -122,7 +135,7 @@ export function montar(el) {
     <div id="recentes"></div>
   </section>`;
 
-  $('#fb-baixar', el)?.addEventListener('click', () => { const n = baixarBackup(); aviso(`Cópia baixada: ${n}. Guarde em lugar seguro.`); $('#faixa-backup', el)?.remove(); });
+  $('#fb-baixar', el)?.addEventListener('click', async () => { const n = await baixarBackup(); aviso(`Cópia baixada: ${n}. Guarde em lugar seguro.`); $('#faixa-backup', el)?.remove(); });
   $('#fb-depois', el)?.addEventListener('click', () => { salvarPrefs({ lembreteBackupAte: new Date(Date.now() + 14 * 864e5).toISOString() }); $('#faixa-backup', el)?.remove(); });
   if (ind.hojeMin < ind.metaDia) $('#rapido-slot', el).replaceWith(cardRegistroRapido(() => window.dispatchEvent(new HashChangeEvent('hashchange'))));
 

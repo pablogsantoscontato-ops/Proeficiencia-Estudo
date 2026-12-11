@@ -31,6 +31,8 @@ export function aplicarPreferenciasVisuais() {
   html.dataset.tema = tema;
   html.classList.toggle('menos-mov', movimentoReduzido());
   html.classList.toggle('sem-anim', p.animacoes === 'desligadas');
+  html.classList.toggle('texto-grande', p.texto === 'grande');
+  html.classList.toggle('texto-enorme', p.texto === 'enorme');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = tema === 'claro' ? '#F8F4EC' : '#0C0A0A';
 }

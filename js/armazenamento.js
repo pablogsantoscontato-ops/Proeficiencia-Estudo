@@ -4,13 +4,18 @@
    nunca quebram o site.
    ========================================================== */
 import { lerData, lerHora, dataValida, horaValida, hojeISO, somarDias } from './datas.js';
+import * as BD from './bd.js';
 
 export const PREFIXO = 'proficiency:';
 export const APP = 'Proficiency Study';
 export const VERSAO_DADOS = 1;
-const CH = { registros: 'registros', metas: 'metas', prefs: 'prefs', chat: 'chat', dicas: 'dicas', materias: 'materias', foco: 'foco' };
+const CH = { registros: 'registros', metas: 'metas', prefs: 'prefs', chat: 'chat', dicas: 'dicas', materias: 'materias', foco: 'foco', provas: 'provas' };
 
-export const LIMITE_OBS = 1000;
+export const LIMITE_OBS = 5000;
+/** Começo da anotação que fica na memória (listas e buscas). O texto inteiro fica no banco e é lido só ao abrir a sessão. */
+export const PREVIA_OBS = 160;
+export const MAX_PROVAS = 3000;
+export const LIMITE_PROVA_TXT = 300;
 export const LIMITE_MATERIA = 40;
 export const MAX_SESSAO_MIN = 16 * 60;
 export const MAX_DIA_MIN = 24 * 60;
@@ -18,7 +23,8 @@ export const MAX_MATERIAS = 40;
 export const DATA_MINIMA = '1950-01-01';
 
 export const METAS_PADRAO = { diariaMin: 120, diasPorSemana: 5 };
-export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
+export const PREFS_PADRAO = { nome: '', tema: 'escuro', animacoes: 'normais', texto: 'normal', mascote: true, boasVindas: false, ultimoBackup: null, lembreteBackupAte: null };
+export const TAMANHOS_TEXTO = { normal: 'Normal', grande: 'Grande', enorme: 'Muito grande' };
 export const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4, som: true, somTipo: 'sino', autoRegistrar: true };
 export const TIPOS_SOM = ['sino', 'digital', 'marimba'];
 export const CORES_MATERIA = ['#E5484D', '#F2B544', '#4CC38A', '#5B9CF0', '#B37FEB', '#F08C6A', '#3DC2C2', '#E87BB5', '#9AA65A', '#C9A27E'];
@@ -97,6 +103,7 @@ const chaveMateria = (t) => nomeMateria(t).normalize('NFD').replace(/[̀-ͯ]/g, 
 /* ---------- Registros (sessões de estudo) ---------- */
 const ordenar = (a, b) => a.data.localeCompare(b.data) || (a.inicio || '').localeCompare(b.inicio || '') || a.id.localeCompare(b.id);
 export function registros() {
+  if (BD.aberto()) return cacheRegistros || (cacheRegistros = []);
   if (!cacheRegistros) {
     const lista = ler(CH.registros, []);
     cacheRegistros = [];
@@ -111,16 +118,115 @@ export function registros() {
   }
   return cacheRegistros;
 }
-function salvarRegistros(lista) {
+/** Começo da anotação, cortado no fim de uma palavra. */
+export function previaObs(t) {
+  if (t.length <= PREVIA_OBS) return t;
+  const c = t.slice(0, PREVIA_OBS); const esp = c.lastIndexOf(' ');
+  return (esp > PREVIA_OBS - 40 ? c.slice(0, esp) : c).trimEnd();
+}
+/** Troca anotações longas pela prévia (o texto inteiro vai para o banco). */
+function separarNotas(lista, notas) {
+  for (let i = 0; i < lista.length; i++) {
+    const r = lista[i];
+    if (!r.obsLonga && r.obs && r.obs.length > PREVIA_OBS) {
+      notas.push([r.id, r.obs]);
+      lista[i] = { ...r, obs: previaObs(r.obs), obsLonga: true };
+    }
+  }
+}
+function falhaGravar(e) {
+  console.error('Falha ao gravar no banco', e);
+  window.dispatchEvent(new CustomEvent('proficiency:erro-gravar', { detail: String(e && e.message || e) }));
+}
+function salvarRegistros(lista, { limpar = false } = {}) {
   // garantia final: nunca gravar duas sessões com o mesmo ID
   const ids = new Set();
   lista.forEach((r) => { while (ids.has(r.id)) r.id = novoId(); ids.add(r.id); });
   lista.sort(ordenar);
+  if (BD.aberto()) {
+    const antes = new Map((limpar ? [] : cacheRegistros || []).map((r) => [r.id, r]));
+    const notas = []; separarNotas(lista, notas);
+    const por = [], tirarNotas = [];
+    for (const r of lista) {
+      const a = antes.get(r.id);
+      if (a !== r) por.push(r);
+      if (a && a.obsLonga && !r.obsLonga) tirarNotas.push(r.id);
+      antes.delete(r.id);
+    }
+    // sessões apagadas: a anotação longa fica guardada até a próxima abertura do site (permite "Desfazer")
+    BD.gravar({ por, tirar: [...antes.keys()], notas, tirarNotas, limpar }).catch(falhaGravar);
+    cacheRegistros = lista;
+    notificar('registros');
+    return true;
+  }
   const ok = gravar(CH.registros, lista);
   if (ok) cacheRegistros = lista; else cacheRegistros = null;
   notificar('registros');
   return ok;
 }
+
+/** Anotação completa de uma sessão (a da memória pode ser só o começo). */
+export async function obsCompleta(r) {
+  if (!r || !r.obsLonga || !BD.aberto()) return r ? r.obs || '' : '';
+  try { return (await BD.lerNota(r.id)) ?? r.obs; } catch { return r.obs; }
+}
+/** Ids das sessões cuja anotação completa contém o texto (já normalizado). */
+export async function procurarAnotacoes(termo, normalizar) {
+  if (!BD.aberto() || !termo) return new Set();
+  try { return await BD.procurarNotas(termo, normalizar); } catch { return new Set(); }
+}
+/** Sessões com a anotação inteira (para cópia de segurança e planilha). */
+async function registrosCompletos() {
+  const lista = registros();
+  if (!BD.aberto() || !lista.some((r) => r.obsLonga)) return lista.map(({ obsLonga, ...r }) => r);
+  let notas = new Map();
+  try { notas = await BD.todasNotas(); } catch (e) { console.warn(e); }
+  return lista.map(({ obsLonga, ...r }) => (obsLonga && notas.has(r.id) ? { ...r, obs: notas.get(r.id) } : r));
+}
+
+/** Abre o banco, traz as sessões antigas do localStorage e carrega tudo na memória. Chamado uma vez ao abrir o site. */
+export async function iniciarArmazenamento() {
+  const ok = await BD.abrir();
+  if (!ok) return false;
+  let doBanco = [];
+  try { doBanco = await BD.todasSessoes(); } catch (e) { console.error(e); }
+  const lista = []; const vistos = new Set();
+  for (const r of doBanco) {
+    const v = validarRegistro(r, { manterId: true });
+    if (!v.ok || vistos.has(v.registro.id)) continue;
+    vistos.add(v.registro.id); lista.push(v.registro);
+  }
+  // Mudança de endereço: sessões que estavam no localStorage passam para o banco (uma vez só).
+  const bruto = lerBruto(CH.registros);
+  if (bruto) {
+    let antigos = [];
+    try { antigos = JSON.parse(bruto); } catch { antigos = []; }
+    const novos = [];
+    if (Array.isArray(antigos)) for (const r of antigos) {
+      const v = validarRegistro(r, { manterId: true });
+      if (v.ok && !vistos.has(v.registro.id)) { vistos.add(v.registro.id); novos.push(v.registro); }
+    }
+    const notas = []; separarNotas(novos, notas);
+    try {
+      await BD.gravar({ por: novos, notas });
+      lista.push(...novos);
+      gravarBruto('registros-antigos', bruto); // guarda uma cópia por segurança, apagada na próxima abertura
+      removerBruto(CH.registros);
+    } catch (e) { console.error('Não foi possível mudar as sessões para o banco', e); }
+  } else removerBruto('registros-antigos');
+  lista.sort(ordenar);
+  cacheRegistros = lista;
+  // Limpeza: anotações de sessões que já foram apagadas.
+  setTimeout(async () => {
+    try {
+      const ids = new Set(registros().filter((r) => r.obsLonga).map((r) => r.id));
+      const sobras = (await BD.chavesNotas()).filter((k) => !ids.has(k));
+      if (sobras.length) await BD.gravar({ tirarNotas: sobras });
+    } catch { /* tenta de novo na próxima vez */ }
+  }, 4000);
+  return true;
+}
+export const usaBanco = () => BD.aberto();
 export const registroPorId = (id) => registros().find((r) => r.id === id) || null;
 export const registrosDoDia = (iso) => registros().filter((r) => r.data === iso);
 
@@ -151,6 +257,7 @@ export function validarRegistro(r, { manterId = true } = {}) {
     data: r.data, materia, minutos: Math.round(min), inicio: inicio ? inicio.slice(0, 5) : null, foco,
     obs: limparTexto(r.obs, LIMITE_OBS),
   };
+  if (r.obsLonga === true && reg.obs.length <= PREVIA_OBS) reg.obsLonga = true; // sessão guardada com só o começo da anotação
   if (r.demo) reg.demo = true;
   if (typeof r.criadoEm === 'string' && r.criadoEm.length < 40) reg.criadoEm = r.criadoEm;
   return { ok: true, erros, registro: reg };
@@ -285,24 +392,76 @@ export function alternarDicaPraticando(id) {
   return i < 0;
 }
 
+/* ---------- Provas marcadas no calendário ---------- */
+/** Valida uma prova: {id, data, materia, titulo, hora, obs}. Pode ser em qualquer data (inclusive futura). */
+export function validarProva(p) {
+  if (!p || typeof p !== 'object') return { ok: false, erros: ['Prova inválida.'] };
+  const erros = [];
+  if (!dataValida(p.data) || p.data < DATA_MINIMA) erros.push('Escolha o dia da prova.');
+  const materia = nomeMateria(p.materia);
+  const titulo = limparTexto(p.titulo, 80).replace(/\s+/g, ' ').trim();
+  if (!materia && !titulo) erros.push('Diga de qual matéria é a prova.');
+  const hora = p.hora === '' || p.hora == null ? null : p.hora;
+  if (hora !== null && !horaValida(hora)) erros.push('Horário inválido.');
+  if (erros.length) return { ok: false, erros };
+  return { ok: true, prova: {
+    id: typeof p.id === 'string' && /^[\w-]{2,40}$/.test(p.id) ? p.id : 'p' + novoId().slice(1),
+    data: p.data, materia, titulo, hora: hora ? hora.slice(0, 5) : null, obs: limparTexto(p.obs, LIMITE_PROVA_TXT).trim(),
+  } };
+}
+export function provas() {
+  const l = ler(CH.provas, []);
+  const out = []; const ids = new Set();
+  if (Array.isArray(l)) for (const p of l) { const v = validarProva(p); if (v.ok && !ids.has(v.prova.id)) { ids.add(v.prova.id); out.push(v.prova); } }
+  return out.sort((a, b) => a.data.localeCompare(b.data) || (a.hora || '').localeCompare(b.hora || ''));
+}
+function gravarProvas(l) { const ok = gravar(CH.provas, l.slice(-MAX_PROVAS)); notificar('provas'); return ok; }
+export function salvarProva(dados) {
+  const v = validarProva(dados); if (!v.ok) return v;
+  const l = provas(); const i = l.findIndex((x) => x.id === v.prova.id);
+  if (i < 0 && l.length >= MAX_PROVAS) return { ok: false, erros: [`Limite de ${MAX_PROVAS} provas. Apague provas antigas.`] };
+  if (i >= 0) l[i] = v.prova; else l.push(v.prova);
+  if (v.prova.materia) garantirMateria(v.prova.materia);
+  if (!gravarProvas(l)) return { ok: false, erros: ['Não foi possível salvar a prova.'] };
+  return { ok: true, prova: v.prova, editado: i >= 0 };
+}
+export function excluirProva(id) { const l = provas(); const n = l.filter((p) => p.id !== id); if (n.length !== l.length) gravarProvas(n); }
+export const provasDoDia = (iso) => provas().filter((p) => p.data === iso);
+/** Próximas provas a partir de hoje (inclui hoje). */
+export const proximasProvas = (n = 5) => { const h = hojeISO(); return provas().filter((p) => p.data >= h).slice(0, n); };
+export const nomeProva = (p) => p.titulo || `Prova de ${p.materia}`;
+
+/** Renomeia uma matéria em tudo: lista, sessões já registradas e provas. */
+export function renomearMateria(antigo, novo) {
+  const n = nomeMateria(novo); if (!n) return 0;
+  const k = chaveMateria(antigo);
+  let mudou = 0;
+  const lista = registros().map((r) => (chaveMateria(r.materia) === k ? (mudou++, { ...r, materia: n }) : r));
+  if (mudou) salvarRegistros(lista);
+  const pv = provas(); let mp = 0;
+  pv.forEach((p) => { if (p.materia && chaveMateria(p.materia) === k) { p.materia = n; mp++; } });
+  if (mp) gravarProvas(pv);
+  return mudou;
+}
+
 /* ---------- Backup ---------- */
-export function exportarBackup() {
+export async function exportarBackup() {
   let chat = null;
   try { chat = JSON.parse(lerBruto(CH.chat) || 'null'); } catch { chat = null; }
   return {
     app: APP, versao: VERSAO_DADOS, exportadoEm: new Date().toISOString(),
     formato: 'Cópia do Proficiency Study. Para restaurar: Configurações → Restaurar uma cópia.',
-    registros: registros(), materias: materias(), metas: metas(), prefs: prefs(), foco: configFoco(), dicas: dicasPraticando(),
+    registros: await registrosCompletos(), provas: provas(), materias: materias(), metas: metas(), prefs: prefs(), foco: configFoco(), dicas: dicasPraticando(),
     chat: chat && Array.isArray(chat.mensagens) ? { mensagens: chat.mensagens } : null,
   };
 }
 
 /** Planilha CSV (Excel / Google Planilhas). Separador ";" e BOM para acentos. */
-export function exportarCSV() {
+export async function exportarCSV() {
   const cab = ['Data', 'Matéria', 'Minutos', 'Horas', 'Início', 'Concentração (1-5)', 'Observações'];
   const q = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[";\n\r]/.test(t) || /^[=+\-@]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const br = (iso) => iso.split('-').reverse().join('/');
-  const linhas = registros().map((r) => [br(r.data), r.materia, r.minutos, (r.minutos / 60).toFixed(2).replace('.', ','), r.inicio || '', r.foco || '', r.obs].map(q).join(';'));
+  const linhas = (await registrosCompletos()).map((r) => [br(r.data), r.materia, r.minutos, (r.minutos / 60).toFixed(2).replace('.', ','), r.inicio || '', r.foco || '', r.obs].map(q).join(';'));
   return '﻿' + [cab.join(';'), ...linhas].join('\r\n');
 }
 
@@ -322,7 +481,7 @@ export function analisarBackup(obj) {
     if (t > MAX_DIA_MIN) { rejeitados.push({ linha: i + 1, data: v.registro.data, motivo: 'O dia passaria de 24 horas de estudo.' }); return; }
     porDia.set(v.registro.data, t); ids.add(v.registro.id); validos.push(v.registro);
   });
-  return { ok: true, validos, rejeitados, metas: obj.metas, prefs: obj.prefs, dicas: obj.dicas, chat: obj.chat, materias: obj.materias, foco: obj.foco };
+  return { ok: true, validos, rejeitados, provas: Array.isArray(obj.provas) ? obj.provas.map((p) => validarProva(p)).filter((v) => v.ok).map((v) => v.prova) : null, metas: obj.metas, prefs: obj.prefs, dicas: obj.dicas, chat: obj.chat, materias: obj.materias, foco: obj.foco };
 }
 
 /** Assinatura de uma sessão para comparar arquivo x dados atuais. */
@@ -350,6 +509,13 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     analise.materias.forEach((m) => { if (m && !k.has(chaveMateria(m.nome))) { atuais.push(m); k.add(chaveMateria(m.nome)); } });
     gravar(CH.materias, atuais); cacheMaterias();
   }
+  if (Array.isArray(analise.provas)) {
+    const atuais = modo === 'substituir' ? [] : provas();
+    const sig = (p) => `${p.data}|${chaveMateria(p.materia)}|${p.titulo}`;
+    const ids = new Set(atuais.map((p) => p.id)), sigs = new Set(atuais.map(sig));
+    analise.provas.forEach((p) => { if (!ids.has(p.id) && !sigs.has(sig(p))) { atuais.push(p); ids.add(p.id); sigs.add(sig(p)); } });
+    gravar(CH.provas, atuais.slice(-MAX_PROVAS));
+  }
   if (analise.metas && typeof analise.metas === 'object') salvarMetas({ ...metas(), ...analise.metas });
   if (analise.foco && typeof analise.foco === 'object') salvarConfigFoco(analise.foco);
   if (analise.prefs && typeof analise.prefs === 'object') {
@@ -357,6 +523,7 @@ export function aplicarBackup(analise, modo = 'mesclar') {
     if (typeof p.nome === 'string') novo.nome = limparTexto(p.nome, 40);
     if (['escuro', 'claro', 'sistema'].includes(p.tema)) novo.tema = p.tema;
     if (['normais', 'reduzidas', 'desligadas'].includes(p.animacoes)) novo.animacoes = p.animacoes;
+    if (p.texto in TAMANHOS_TEXTO) novo.texto = p.texto;
     if (typeof p.mascote === 'boolean') novo.mascote = p.mascote;
     gravar(CH.prefs, { ...prefs(), ...novo, boasVindas: true });
   }
@@ -384,7 +551,8 @@ function cacheMaterias() { /* matérias são lidas direto do armazenamento */ }
 
 export function apagarTudo() {
   Object.values(CH).forEach((c) => removerBruto(c));
-  cacheRegistros = null;
+  removerBruto('registros-antigos');
+  if (BD.aberto()) { cacheRegistros = []; BD.gravar({ limpar: true }).catch(falhaGravar); } else cacheRegistros = null;
   notificar('tudo');
 }
 
@@ -397,6 +565,11 @@ export function usoArmazenamento() {
     }
   } catch { /* ignora */ }
   return bytes;
+}
+/** Espaço total usado pelo site (banco + localStorage), quando o navegador informa. */
+export async function usoTotal() {
+  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e && e.usage) return e.usage; } } catch { /* ignora */ }
+  return usoArmazenamento();
 }
 
 export { lerData, lerHora };

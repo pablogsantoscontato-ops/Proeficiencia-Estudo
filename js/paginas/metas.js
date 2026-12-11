@@ -1,7 +1,7 @@
 /* Metas (geral e por matéria) e progresso */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { metas, salvarMetas, materias, salvarMaterias, registros, corLivre, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria } from '../armazenamento.js';
+import { metas, salvarMetas, materias, salvarMaterias, registros, corLivre, LIMITE_MATERIA, MAX_MATERIAS, nomeMateria, renomearMateria, CORES_MATERIA } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, $$, esc, anel, animarProgresso, contar, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { graficoSobDemanda, cores, hexAlpha } from '../graficos.js';
@@ -80,7 +80,7 @@ export function montar(el) {
   </section>
 
   <section class="card entra">
-    <div class="card-cab"><h2>${icone('tag')} Matérias e metas por matéria</h2><div class="cab-acoes"><span class="pilula" id="qtd-mat"></span>${botaoSelecionar('mat-sel')}</div></div>
+    <div class="card-cab"><h2>${icone('tag')} Matérias e metas por matéria</h2><div class="cab-acoes"><span class="pilula" id="qtd-mat"></span>${botaoSelecionar('mat-sel', 'Selecionar várias')}</div></div>
     <p class="mini">Coloque 0 na meta se a matéria não tiver meta diária. As cores aparecem nos gráficos e no calendário.</p>
     <div class="sel-barra" id="mat-barra" hidden></div>
     <div id="lista-materias"></div>
@@ -109,6 +109,7 @@ export function montar(el) {
   let lista = materias();
   const usadas = new Map(); registros().forEach((r) => usadas.set(r.materia, (usadas.get(r.materia) || 0) + 1));
   let selModo = false; const sel = new Set();
+  let editI = -1, corEd = null; // matéria aberta no painel de edição
   function renderBarra() {
     const barra = $('#mat-barra', el);
     barra.hidden = !selModo;
@@ -124,22 +125,29 @@ export function montar(el) {
     $('#qtd-mat', el).textContent = `${lista.length} de ${MAX_MATERIAS}`;
     $('#lista-materias', el).innerHTML = lista.length ? `<ul class="mat-edit${selModo ? ' com-sel' : ''}">${lista.map((x, i) => `<li data-i="${i}" style="--cor:${x.cor}" class="${sel.has(x.nome) ? 'marcado' : ''}">
         ${selModo ? caixaItem(esc(x.nome), esc(x.nome), sel.has(x.nome)) : ''}
-        <label class="mat-cor" title="Mudar cor"><input type="color" value="${x.cor}" data-campo="cor" aria-label="Cor de ${esc(x.nome)}"><i></i></label>
+        <span class="mat-cor" aria-hidden="true"><i></i></span>
         <div class="mat-info">
-          <label class="mat-nome-caixa" title="Clique para renomear">
-            <input class="mat-nome" value="${esc(x.nome)}" maxlength="${LIMITE_MATERIA}" data-campo="nome" aria-label="Nome da matéria" autocomplete="off">
-            <span class="mat-lapis" aria-hidden="true">${icone('editar')}</span>
-          </label>
-          <span class="mat-uso">${usadas.get(x.nome) ? usadas.get(x.nome) + (usadas.get(x.nome) === 1 ? ' sessão registrada' : ' sessões registradas') : 'Nenhuma sessão ainda'}${x.metaMin ? '' : ' · sem meta diária'}</span>
+          <b class="mat-nome-txt">${esc(x.nome)}</b>
+          <span class="mat-uso">${usadas.get(x.nome) ? usadas.get(x.nome).toLocaleString('pt-BR') + (usadas.get(x.nome) === 1 ? ' sessão registrada' : ' sessões registradas') : 'Nenhuma sessão ainda'}${x.metaMin ? '' : ' · sem meta diária'}</span>
         </div>
         ${passo('', x.metaMin, `Meta diária de ${esc(x.nome)} em minutos`, 'metaMin')}
-        <button type="button" class="btn-icone perigo mat-remover" data-remover="${i}" aria-label="Remover ${esc(x.nome)}" title="Remover">${icone('lixo')}</button></li>`).join('')}</ul>`
+        <div class="mat-acoes">
+          <button type="button" class="btn btn-fantasma btn-peq" data-editar="${i}" aria-label="Editar ${esc(x.nome)} (nome e cor)" aria-expanded="${editI === i}">${icone('editar')} Editar</button>
+          <button type="button" class="btn btn-fantasma btn-peq mat-excluir" data-remover="${i}" aria-label="Excluir ${esc(x.nome)}">${icone('lixo')} Excluir</button>
+        </div>
+        ${editI === i && !selModo ? `<div class="mat-painel">
+          <div class="campo"><label for="me-nome">Nome da matéria</label><input id="me-nome" maxlength="${LIMITE_MATERIA}" value="${esc(x.nome)}" autocomplete="off"></div>
+          <div class="campo"><span class="rotulo">Cor</span><div class="mat-cores" role="group" aria-label="Escolha a cor">${CORES_MATERIA.map((c) => `<button type="button" data-cor="${c}" style="--c:${c}" aria-pressed="${c.toUpperCase() === String(corEd).toUpperCase()}" aria-label="Cor ${c}"></button>`).join('')}<label class="mat-cor-outra">Outra<input type="color" id="me-cor" value="${corEd}"></label></div></div>
+          <p class="mini">Ao mudar o nome, as sessões e provas já registradas com essa matéria mudam junto.</p>
+          <div class="form-acoes"><button type="button" class="btn btn-primario btn-peq" data-salvar-ed>${icone('check')} Salvar</button><button type="button" class="btn btn-fantasma btn-peq" data-cancelar-ed>Cancelar</button></div>
+        </div>` : ''}</li>`).join('')}</ul>`
       : '<p class="mini">Nenhuma matéria ainda. Adicione abaixo.</p>';
     renderSugestoes();
     renderBarra();
   }
-  function salvar(msg) { salvarMaterias(lista); lista = materias(); renderMaterias(); renderProg(); if (msg) aviso(msg); }
-  $('#mat-sel', el).addEventListener('click', () => { selModo = true; sel.clear(); renderMaterias(); });
+  function contarUso() { usadas.clear(); registros().forEach((r) => usadas.set(r.materia, (usadas.get(r.materia) || 0) + 1)); }
+  function salvar(msg) { salvarMaterias(lista); lista = materias(); contarUso(); renderMaterias(); renderProg(); if (msg) aviso(msg); }
+  $('#mat-sel', el).addEventListener('click', () => { selModo = true; editI = -1; sel.clear(); renderMaterias(); });
   $('#mat-barra', el).addEventListener('change', (e) => {
     if (!e.target.matches('[data-sel-todas]')) return;
     if (e.target.checked) lista.forEach((x) => sel.add(x.nome)); else sel.clear();
@@ -166,16 +174,50 @@ export function montar(el) {
     }
     const li = e.target.closest('[data-i]'); if (!li) return;
     const i = +li.dataset.i, campo = e.target.dataset.campo;
+    if (e.target.id === 'me-cor') { corEd = e.target.value; $$('[data-cor]', li).forEach((b) => b.setAttribute('aria-pressed', 'false')); return; }
     if (campo === 'nome') {
       const n = nomeMateria(e.target.value);
       if (!n) { e.target.value = lista[i].nome; aviso('O nome não pode ficar vazio.', 'erro'); return; }
       if (lista.some((x, k) => k !== i && x.nome.toLowerCase() === n.toLowerCase())) { e.target.value = lista[i].nome; aviso('Já existe uma matéria com esse nome.', 'erro'); return; }
+      const antigo = lista[i].nome;
+      if (antigo === n) return;
+      const mudou = renomearMateria(antigo, n);
       lista[i].nome = n;
-      salvar('Nome atualizado. Sessões antigas continuam com o nome anterior.');
+      salvar(mudou ? `Nome atualizado para ${n}, também em ${mudou} ${mudou === 1 ? 'sessão antiga' : 'sessões antigas'}.` : `Nome atualizado para ${n}.`);
     } else if (campo === 'metaMin') { lista[i].metaMin = Math.max(0, Math.min(720, Math.round(+e.target.value || 0))); salvar('Meta da matéria salva.'); }
     else if (campo === 'cor') { lista[i].cor = /^#[0-9a-f]{6}$/i.test(e.target.value) ? e.target.value : lista[i].cor; salvar(); }
   });
+  function salvarEdicao() {
+    const i = editI; if (i < 0 || !lista[i]) return;
+    const inp = $('#me-nome', el);
+    const n = nomeMateria(inp.value);
+    if (!n) { aviso('O nome não pode ficar vazio.', 'erro'); inp.focus(); return; }
+    if (lista.some((x, k) => k !== i && x.nome.toLowerCase() === n.toLowerCase())) { aviso('Já existe uma matéria com esse nome.', 'erro'); inp.focus(); return; }
+    const antigo = lista[i].nome;
+    const mudou = antigo !== n ? renomearMateria(antigo, n) : 0;
+    lista[i].nome = n;
+    if (/^#[0-9a-f]{6}$/i.test(corEd)) lista[i].cor = corEd;
+    editI = -1;
+    salvar(antigo !== n ? `Matéria renomeada para ${n}${mudou ? `, também em ${mudou.toLocaleString('pt-BR')} ${mudou === 1 ? 'sessão antiga' : 'sessões antigas'}` : ''}.` : 'Matéria atualizada.');
+  }
+  $('#lista-materias', el).addEventListener('keydown', (e) => {
+    if (e.target.id !== 'me-nome') return;
+    if (e.key === 'Enter') { e.preventDefault(); salvarEdicao(); }
+    if (e.key === 'Escape') { editI = -1; renderMaterias(); }
+  });
+  $('#lista-materias', el).addEventListener('input', (e) => { if (e.target.id === 'me-cor') corEd = e.target.value; });
   $('#lista-materias', el).addEventListener('click', async (e) => {
+    const be = e.target.closest('[data-editar]');
+    if (be) {
+      const i = +be.dataset.editar;
+      editI = editI === i ? -1 : i; corEd = lista[i].cor; renderMaterias();
+      if (editI >= 0) { const inp = $('#me-nome', el); inp.focus(); inp.select(); }
+      return;
+    }
+    if (e.target.closest('[data-cancelar-ed]')) { editI = -1; renderMaterias(); return; }
+    if (e.target.closest('[data-salvar-ed]')) { salvarEdicao(); return; }
+    const bc = e.target.closest('[data-cor]');
+    if (bc) { corEd = bc.dataset.cor; $$('[data-cor]', bc.parentElement).forEach((b) => b.setAttribute('aria-pressed', b === bc)); const c = $('#me-cor', el); if (c) c.value = corEd; return; }
     const bp = e.target.closest('[data-passo]');
     if (bp) {
       const li = bp.closest('[data-i]'); const i = +li.dataset.i;
@@ -187,9 +229,10 @@ export function montar(el) {
     }
     const b = e.target.closest('[data-remover]'); if (!b) return;
     const x = lista[+b.dataset.remover];
-    const ok = await confirmar({ titulo: `Remover ${x.nome}?`, texto: 'A matéria sai da lista e das metas. As sessões já registradas não são apagadas.', ok: 'Remover', perigo: true });
+    const ok = await confirmar({ titulo: `Excluir ${x.nome}?`, texto: 'A matéria sai da lista e das metas. As sessões já registradas não são apagadas (dá para apagá-las em Registrar estudo → Histórico).', ok: 'Excluir', perigo: true });
     if (!ok) return;
-    lista.splice(+b.dataset.remover, 1); salvar('Matéria removida.');
+    editI = -1;
+    lista.splice(+b.dataset.remover, 1); salvar(`${x.nome} excluída.`);
   });
   $('#nova-mat', el).addEventListener('submit', (e) => {
     e.preventDefault();

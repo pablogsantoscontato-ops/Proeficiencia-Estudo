@@ -25,6 +25,7 @@
         if (t === 'sistema') t = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
         document.documentElement.setAttribute('data-tema', t);
         if (p.animacoes === 'desligadas') document.documentElement.classList.add('sem-anim');
+        if (p.texto === 'grande' || p.texto === 'enorme') document.documentElement.classList.add('texto-' + p.texto);
       } catch (e) { /* segue com o padrão */ }
     })();
   </script>
@@ -85,10 +86,31 @@
       var pronto = false;
       window.__psPronto = function () { pronto = true; var s = document.getElementById('socorro'); if (s) s.parentNode.removeChild(s); };
       function ler(k) { try { return JSON.parse(localStorage.getItem('proficiency:' + k) || 'null'); } catch (e) { return null; } }
-      function baixarDados() {
+      /* As sessões ficam no banco do navegador (IndexedDB); a anotação completa fica na gaveta "notas". */
+      function lerBanco(feito) {
+        var vazio = { sessoes: [], notas: {} };
+        try {
+          if (!window.indexedDB) { feito(vazio); return; }
+          var r = indexedDB.open('proficiency-study');
+          r.onerror = function () { feito(vazio); };
+          r.onupgradeneeded = function () { try { r.transaction.abort(); } catch (e) { /* banco ainda não existe */ } };
+          r.onsuccess = function () {
+            var db = r.result, out = { sessoes: [], notas: {} };
+            if (!db.objectStoreNames.contains('sessoes')) { db.close(); feito(vazio); return; }
+            var t = db.transaction(['sessoes', 'notas'], 'readonly');
+            t.objectStore('sessoes').openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { out.sessoes.push(c.value); c['continue'](); } };
+            t.objectStore('notas').openCursor().onsuccess = function (e) { var c = e.target.result; if (c) { out.notas[c.key] = c.value; c['continue'](); } };
+            t.oncomplete = function () { db.close(); feito(out); };
+            t.onerror = function () { feito(vazio); };
+          };
+        } catch (e) { feito(vazio); }
+      }
+      function baixarDados() { lerBanco(function (b) {
+        var regs = (ler('registros') || []).concat(ler('registros-antigos') || []);
+        for (var i = 0; i < b.sessoes.length; i++) { var s = b.sessoes[i]; if (s.obsLonga && b.notas[s.id]) s.obs = b.notas[s.id]; delete s.obsLonga; regs.push(s); }
         var dados = { app: 'Proficiency Study', versao: Number(localStorage.getItem('proficiency:versao-dados')) || 1,
           exportadoEm: new Date().toISOString(), emergencia: true,
-          registros: ler('registros') || [], materias: ler('materias'), metas: ler('metas'), prefs: ler('prefs'), foco: ler('foco'), dicas: ler('dicas') };
+          registros: regs, provas: ler('provas'), materias: ler('materias'), metas: ler('metas'), prefs: ler('prefs'), foco: ler('foco'), dicas: ler('dicas') };
         var texto = JSON.stringify(dados);
         var nome = 'proficiency-study-backup-emergencia.json';
         try {
@@ -97,10 +119,10 @@
           var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
         } catch (e) { window.open('data:application/json;charset=utf-8,' + encodeURIComponent(texto)); }
-      }
+      }); }
       function mostrar() {
         if (pronto || document.getElementById('socorro')) return;
-        var n = (ler('registros') || []).length;
+        var n = (ler('registros') || []).length; // sessões no banco não são contadas aqui (leitura é assíncrona)
         var d = document.createElement('div');
         d.id = 'socorro';
         d.setAttribute('role', 'alertdialog');

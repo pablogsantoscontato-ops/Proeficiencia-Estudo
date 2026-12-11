@@ -2,7 +2,7 @@
    Fica escondida até a pessoa tocar em "Selecionar", para não poluir a tela. */
 import { icone } from '../icones.js';
 
-export const botaoSelecionar = (id) => `<button type="button" class="btn btn-fantasma btn-peq btn-sel" id="${id}" aria-pressed="false">${icone('check')} <span>Selecionar</span></button>`;
+export const botaoSelecionar = (id, rotulo = 'Selecionar') => `<button type="button" class="btn btn-sec btn-peq btn-sel" id="${id}" aria-pressed="false">${icone('check')} <span>${rotulo}</span></button>`;
 
 /** Conteúdo da barra: "Selecionar todas", contador, Apagar e Cancelar. */
 export function barraSelecao({ total, n, acao = 'Apagar' }) {

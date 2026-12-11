@@ -43,7 +43,7 @@ export const AJUDA = [
       ['Horas e minutos', 'Quanto tempo durou a sessão. Os botões prontos (15 min a 2h) preenchem os dois campos. Uma sessão vai de 1 minuto a 16 horas; o dia todo, no máximo 24 horas.'],
       ['Começou às (opcional)', 'Hora de início. Serve para descobrir em que período do dia você mais estuda.'],
       ['Concentração (opcional)', 'De 1 (muito disperso) a 5 (muito focado). Ajuda a comparar horários e lugares de estudo.'],
-      ['O que você estudou? (opcional)', 'Anotações livres de até 1.000 caracteres, com contador. Ótimo para lembrar onde parou.'],
+      ['O que você estudou? (opcional)', 'Anotações livres de até 5.000 caracteres (umas duas páginas), com contador. No histórico aparece o começo; toque em "Ler anotação inteira" para ver tudo.'],
     ],
     exemplo: 'Dia 10/12, Inglês, 1h30, começou às 19:00, concentração 4, "revisei o present perfect e fiz 20 exercícios".',
     link: ['#registrar?novo=1', 'Registrar agora'] },
@@ -52,7 +52,7 @@ export const AJUDA = [
   { id: 'historico', cat: 'registros', t: 'Como pesquisar sessões antigas', intro: 'O Histórico tem filtros que funcionam juntos.',
     passos: ['Matéria: mostra só as sessões dela, com o total no topo.', 'Dia: escolha uma data específica.', 'Pesquisar: digite uma data (07/12) ou uma palavra das observações ("verbos").', 'Ordem: mais recentes, mais antigos ou mais longos.'] },
   { id: 'limites', cat: 'registros', t: 'Limites para manter o site estável', intro: 'Os limites evitam erros de digitação e mantêm tudo rápido.',
-    passos: ['Observações: até 1.000 caracteres.', 'Nome de matéria: até 40 caracteres; até 40 matérias.', 'Sessão: de 1 minuto a 16 horas. Dia: no máximo 24 horas somando as sessões.', 'Datas futuras não são aceitas.'] },
+    passos: ['Anotações: até 5.000 caracteres por sessão.', 'Nome de matéria: até 40 caracteres; até 40 matérias.', 'Sessão: de 1 minuto a 16 horas. Dia: no máximo 24 horas somando as sessões.', 'Datas futuras não são aceitas.'] },
 
   /* ---------- Gráficos e calendário ---------- */
   { id: 'dashboard', cat: 'estatisticas', t: 'Como ler o Painel', intro: 'O Painel é o resumo dos seus estudos em uma tela.',

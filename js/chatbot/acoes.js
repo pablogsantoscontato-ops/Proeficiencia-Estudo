@@ -268,11 +268,11 @@ export async function executarAcao(acao, dados) {
     }
     case 'backup': {
       const { baixarBackup } = await import('../backup.js');
-      return { texto: `Baixei o arquivo ${baixarBackup()}. Para restaurar, vá em Configurações → Cópia de segurança.` };
+      return { texto: `Baixei o arquivo ${await baixarBackup()}. Para restaurar, vá em Configurações → Cópia de segurança.` };
     }
     case 'csv': {
       const { baixarCSV } = await import('../backup.js');
-      return { texto: `Baixei a planilha ${baixarCSV()}.` };
+      return { texto: `Baixei a planilha ${await baixarCSV()}.` };
     }
     case 'tema': salvarPrefs({ tema: dados.tema }); return { texto: `Voltei para o modo ${dados.tema}.` };
     case 'nome': salvarPrefs({ nome: dados.nome }); return { texto: `Certo, voltei a te chamar de ${dados.nome}.` };
