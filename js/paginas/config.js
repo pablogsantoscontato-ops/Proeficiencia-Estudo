@@ -99,7 +99,9 @@ export function montar(el) {
     <section class="card entra" id="sec-estudo">
       <div class="card-cab"><h2>${icone('capelo')} Escola ou faculdade, lembretes e sons</h2></div>
       <div class="alternar"><div><b>Onde você estuda?</b><small>Faculdade mostra a página Provas e notas: semestre, P1/P2, peso, média e ADOs</small></div>
-        <div class="segmentos" id="c-ensino">${[['escola', 'Escola ou cursinho'], ['faculdade', 'Faculdade ou universidade']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.ensino === v}" class="${p.ensino === v ? 'ativo' : ''}">${r}</button>`).join('')}</div></div>
+        ${N.logado()
+          ? `<div class="ensino-conta"><b>${p.ensino === 'faculdade' ? 'Faculdade ou universidade' : 'Escola ou cursinho'}</b><a class="btn btn-sec btn-peq" href="#perfil">Mudar no Meu perfil</a></div>`
+          : `<div class="segmentos" id="c-ensino">${[['escola', 'Escola ou cursinho'], ['faculdade', 'Faculdade ou universidade']].map(([v, r]) => `<button type="button" data-v="${v}" aria-pressed="${p.ensino === v}" class="${p.ensino === v ? 'ativo' : ''}">${r}</button>`).join('')}</div>`}</div>
       <div class="alternar"><div><b>Lembrar das provas</b><small>Uma mensagem antes da prova e no dia (também das ADOs), enquanto o site estiver aberto</small></div>
         <label class="interruptor"><input type="checkbox" id="c-lembretes" ${p.lembretes ? 'checked' : ''} aria-label="Lembrar das provas"><span></span></label></div>
       <div class="alternar"><div><b>Avisar com quanto tempo antes</b><small>Além disso, sempre avisa 1 dia antes e no dia da prova</small></div>
@@ -146,7 +148,7 @@ export function montar(el) {
   seg('#c-tema', 'tema', 'Tema atualizado.');
   seg('#c-anim', 'animacoes', 'Preferência de animações salva.');
   seg('#c-texto', 'texto', 'Tamanho do texto atualizado.');
-  $('#c-ensino', el).addEventListener('click', (e) => {
+  $('#c-ensino', el)?.addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]'); if (!b) return;
     $('#c-ensino', el).querySelectorAll('[data-v]').forEach((x) => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-pressed', x === b); });
     A.salvarPrefs({ ensino: b.dataset.v });

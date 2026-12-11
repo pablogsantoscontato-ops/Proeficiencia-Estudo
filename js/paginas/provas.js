@@ -26,7 +26,11 @@ function convite(el) {
   <div class="cab-pagina entra"><div><div class="cab-titulo"><h1>Provas e notas</h1>${botaoAjuda('provas')}</div>
     <p class="sub">Notas por semestre, peso, P1/P2, exame e ADO são para quem faz faculdade.</p></div></div>
   <section class="card entra">${vazio({ icone: 'capelo', titulo: 'Você faz faculdade ou universidade?', texto: 'Se sim, toque no botão abaixo para ver as notas do semestre, o peso de cada prova e as ADOs. Dá para desligar depois em Configurações. Quem não faz faculdade continua marcando provas normalmente no Calendário.', acao: '<div class="pn-convite"><button type="button" class="btn btn-primario" id="pn-ligar">Sim, faço faculdade</button><a class="btn btn-sec" href="#calendario">Ir para o Calendário</a></div>' })}</section>`;
-  $('#pn-ligar', el).addEventListener('click', () => { salvarPrefs({ ensino: 'faculdade' }); aviso('Pronto! Coisas de faculdade ligadas.'); montar(el, {}); });
+  $('#pn-ligar', el).addEventListener('click', async () => {
+    const N = await import('../nuvem.js');
+    if (N.logado()) { location.hash = '#perfil'; aviso('Com conta, mude "Onde você estuda" no seu perfil.', 'info'); return; } // respeita o limite de 1 mudança por dia
+    salvarPrefs({ ensino: 'faculdade' }); aviso('Pronto! Coisas de faculdade ligadas.'); montar(el, {});
+  });
 }
 
 export function montar(el, params = {}) {

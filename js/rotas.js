@@ -13,9 +13,10 @@ export const PAGINAS = [
   { id: 'ajuda', titulo: 'Ajuda', icone: 'ajuda', grupo: 'Conteúdo' },
   { id: 'sobre', titulo: 'Sobre', icone: 'sobre', grupo: 'Conteúdo' },
   { id: 'conta', titulo: 'Minha conta', icone: 'usuario', grupo: 'Sistema' },
+  { id: 'perfil', titulo: 'Meu perfil', icone: 'capelo', grupo: 'Sistema', comConta: true },
   { id: 'config', titulo: 'Configurações', icone: 'config', grupo: 'Sistema' },
 ];
-export const ALIASES = { login: 'conta', entrar: 'conta', cadastro: 'conta', cadastrar: 'conta', registrar_conta: 'conta', faq: 'perguntas', configuracoes: 'config', inicio: 'dashboard', painel: 'dashboard', timer: 'foco', pomodoro: 'foco', materias: 'metas', notas: 'provas', prova: 'provas', semestre: 'provas', faculdade: 'provas', chat: 'assistente', lumi: 'assistente' };
+export const ALIASES = { 'esqueci-senha': 'conta?modo=esqueci', esqueci: 'conta?modo=esqueci', 'recuperar-senha': 'conta?modo=esqueci', 'senha-nova': 'conta?nova=1', 'criar-conta': 'conta?modo=criar', 'meu-perfil': 'perfil', login: 'conta', entrar: 'conta', cadastro: 'conta', cadastrar: 'conta', registrar_conta: 'conta', faq: 'perguntas', configuracoes: 'config', inicio: 'dashboard', painel: 'dashboard', timer: 'foco', pomodoro: 'foco', materias: 'metas', notas: 'provas', prova: 'provas', semestre: 'provas', faculdade: 'provas', chat: 'assistente', lumi: 'assistente' };
 
 export function lerRota() {
   let h = '';
@@ -24,7 +25,11 @@ export function lerRota() {
   let id = (caminho || 'dashboard').toLowerCase();
   let params = {};
   try { params = Object.fromEntries(new URLSearchParams(qs)); } catch { params = {}; }
-  if (ALIASES[id]) id = ALIASES[id];
+  if (ALIASES[id]) {
+    const [alvo, extra = ''] = ALIASES[id].split('?');
+    id = alvo;
+    params = { ...Object.fromEntries(new URLSearchParams(extra)), ...params };
+  }
   if (!PAGINAS.some((p) => p.id === id)) id = 'dashboard';
   return { id, params };
 }

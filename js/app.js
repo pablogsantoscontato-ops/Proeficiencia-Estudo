@@ -29,7 +29,7 @@ function marcarMenu(id) {
 }
 
 /** Páginas do menu: "Provas e notas" só para quem escolheu faculdade em Configurações. */
-const paginasMenu = () => PAGINAS.filter((p) => !p.so || prefs().ensino === p.so);
+const paginasMenu = () => PAGINAS.filter((p) => (!p.so || prefs().ensino === p.so) && (!p.comConta || N.logado()));
 let ensinoMenu = null;
 
 /* ---------- Navegação lateral (PC) ---------- */
@@ -222,7 +222,11 @@ async function iniciar() {
   rotuloTema();
   rodapeSidebar();
   botaoConta();
-  N.assinarNuvem(() => { botaoConta(); rodapeSidebar(); });
+  let logadoMenu = N.logado();
+  N.assinarNuvem(() => {
+    botaoConta(); rodapeSidebar();
+    if (N.logado() !== logadoMenu) { logadoMenu = N.logado(); montarNavegacao(); marcarMenu(paginaAtual); } // "Meu perfil" só aparece com conta
+  });
   N.iniciarNuvem(); // conta (opcional): só conecta se a pessoa já entrou antes
   instalarOndulacao();
 

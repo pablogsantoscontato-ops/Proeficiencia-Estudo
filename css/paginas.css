@@ -912,3 +912,33 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .conta-numeros small { color: var(--texto-2); font-size: .78rem; }
 .conta-numeros b { font-size: 1.2rem; }
 .pilula-ok { color: #4CC38A; }
+
+/* ---------- Perfil: idade e onde estuda ---------- */
+.campo-ensino { border: 0; margin: 0; padding: 0; min-width: 0; }
+.campo-ensino legend { padding: 0; margin-bottom: 6px; font-size: .86rem; font-weight: 600; color: var(--texto-2); }
+.ensino-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ensino-op { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-radius: var(--r); border: 1px solid var(--borda); background: var(--card-2); color: var(--texto); font: inherit; font-weight: 600; text-align: left; line-height: 1.25; cursor: pointer; transition: border-color var(--t-rapido), background var(--t-rapido); }
+.ensino-op .ico { width: 22px; height: 22px; flex: none; color: var(--texto-3); }
+.ensino-op:hover:not(:disabled) { border-color: var(--borda-2); }
+.ensino-op.ativo { border-color: var(--acento); background: var(--marca-10); box-shadow: inset 0 0 0 1px var(--acento); }
+.ensino-op.ativo .ico { color: var(--acento); }
+.ensino-op:disabled, .conta-form input:disabled { opacity: .55; cursor: not-allowed; }
+.campo-idade { max-width: 160px; }
+.perfil-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
+.perfil-dados > div { padding: 12px 14px; border-radius: var(--r); background: var(--card-2); border: 1px solid var(--borda); min-width: 0; }
+.perfil-dados dt { font-size: .78rem; color: var(--texto-2); }
+.perfil-dados dd { margin: 4px 0 0; font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+.perfil-dados i { font-weight: 500; color: var(--texto-3); }
+.conta-perfil-resumo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--r); background: var(--card-2); border: 1px solid var(--borda); color: var(--texto); text-decoration: none; }
+.conta-perfil-resumo:hover { border-color: var(--borda-2); }
+.conta-perfil-resumo .ico { width: 20px; height: 20px; flex: none; color: var(--texto-3); }
+.conta-perfil-resumo span { flex: 1; min-width: 140px; color: var(--texto-2); }
+.conta-perfil-resumo b { color: var(--acento); white-space: nowrap; }
+.conta-aviso.aviso-trava .ico, .conta-aviso.aviso-alerta .ico { color: var(--amarelo); }
+.conta-aviso.entra { margin-bottom: var(--e4); }
+.passos-lista { margin: 0; padding-left: 20px; color: var(--texto-2); font-size: .9rem; display: flex; flex-direction: column; gap: 8px; }
+.ensino-conta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.conta-form .mini .ico { width: 16px; height: 16px; vertical-align: -3px; }
+.conta-grade > * { min-width: 0; }
+.conta-card .btn-grande { white-space: normal; text-align: center; line-height: 1.25; height: auto; padding-top: 10px; padding-bottom: 10px; }
+.conta-perfil > div b { overflow-wrap: anywhere; }

@@ -7,6 +7,8 @@ Site para registrar, acompanhar e entender seus estudos — com painel, estatís
 ## Funcionalidades
 
 - **Conta (opcional e grátis)** — entre com e-mail e senha (ou Google, quando ativado). Seus estudos, metas, matérias e provas ficam **salvos na sua conta** e aparecem em qualquer celular ou computador em que você entrar. Sem conta o site funciona igual; a cada 7 dias (ajustável: 3, 7, 15, 30 dias ou nunca) ele lembra, com calma, que dá para entrar e guardar o progresso. Ao entrar, o que você estudou sem conta vai junto para ela, sem duplicar.
+- **Meu perfil** — no cadastro a pessoa conta a **idade** e **onde estuda** (escola ou cursinho, ou faculdade ou universidade; faculdade liga a página Provas e notas). Depois dá para mudar em "Meu perfil", mas **só uma vez a cada 24 horas** — regra garantida pelo próprio banco, não só pela tela. Quem entra pelo Google é convidado a completar o perfil na primeira vez. O nome muda quando quiser.
+- **Esqueci minha senha** — tela própria (`#esqueci-senha`): a pessoa escreve o e-mail, recebe um link e cria a senha nova em "Criar senha nova". Links vencidos mostram o que fazer.
 - **Boas-vindas** — na primeira visita, 2 passos simples: meta diária e matérias.
 - **Painel** — "Estudou agora há pouco?" para registrar em 5 segundos, progresso de hoje, semana, mês, sequência, consistência, evolução, total do ano e acumulado, gráfico dos últimos 7 dias por matéria.
 - **Registrar estudo** — data, matéria, tempo, horário de início, nível de concentração e anotações de até 5.000 caracteres (com contador e "Ler anotação inteira"). Prévia do total do dia antes de salvar; busca também dentro das anotações completas; histórico com filtros, edição e exclusão com confirmação.
@@ -34,7 +36,7 @@ Site para registrar, acompanhar e entender seus estudos — com painel, estatís
 ## Privacidade
 
 - **Sem conta:** nada sai do aparelho.
-- **Com conta:** os estudos vão para o banco do Supabase, protegidos por **Row Level Security** — cada pessoa só consegue ler e alterar as próprias linhas (testado: outra conta não vê, não altera e não apaga nada seu; visitante sem login não lê nada). O site usa só a chave pública (publishable); nenhuma chave secreta fica no código.
+- **Com conta:** os estudos e o perfil (idade e onde estuda) vão para o banco do Supabase, protegidos por **Row Level Security** — cada pessoa só consegue ler e alterar as próprias linhas (testado: outra conta não vê, não altera e não apaga nada seu; visitante sem login não lê nada). O site usa só a chave pública (publishable); nenhuma chave secreta fica no código.
 - **Sair da conta** apaga a cópia de trabalho do aparelho (a conta continua guardada). **Excluir minha conta** apaga a conta e todos os estudos dela.
 - A Lumi continua 100% local: suas perguntas não são enviadas a ninguém.
 
@@ -44,7 +46,7 @@ HTML, CSS e JavaScript puro (módulos ES), sem etapa de build. Login e banco com
 
 ## Configuração do Supabase (para quem mantém o site)
 
-- Tabelas `sessoes` e `ajustes`, com RLS por `auth.uid()`, e a função `excluir_minha_conta()`. Endereço e chave pública ficam em `js/nuvem.js`.
+- Tabelas `sessoes`, `ajustes` e `perfis`, com RLS por `auth.uid()`, e a função `excluir_minha_conta()`. O perfil nasce no cadastro (gatilho em `auth.users` que lê idade e ensino enviados no cadastro) e o gatilho `perfis_regras` recusa mudar idade/ensino antes de 24 horas. Endereço e chave pública ficam em `js/nuvem.js`.
 - Em **Authentication → URL Configuration**: Site URL `https://pablogsantoscontato-ops.github.io/Proeficiencia-Estudo/` e, em Redirect URLs, o mesmo endereço (e `http://localhost:8767/` para testar no PC).
 - **Google:** Authentication → Sign In / Providers → Google, com o Client ID e o Secret de um OAuth Client do Google Cloud (URI de redirecionamento: `https://bcdstwkopsmjeeducnyb.supabase.co/auth/v1/callback`). O botão "Continuar com Google" aparece sozinho quando o provedor é ligado.
 - **E-mails:** o envio padrão do Supabase é limitado. Para cadastros de verdade, configure um SMTP próprio (Authentication → Emails → SMTP) ou desligue "Confirm email".

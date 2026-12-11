@@ -19,18 +19,18 @@ const PAGINA = 1000;        // sessões por leitura
 const SOBREPOR_MS = 2 * 60000; // relê 2 min para trás (nada escapa entre duas leituras)
 
 /* Informações de controle (fora do prefixo "proficiency:" para não recarregar outras abas a cada envio). */
-const K = { dono: 'ps-nuvem:dono', pend: 'ps-nuvem:pendentes', curS: 'ps-nuvem:cursor-sessoes', curA: 'ps-nuvem:cursor-ajustes', ultima: 'ps-nuvem:ultima' };
+const K = { perfil: 'ps-nuvem:perfil', dono: 'ps-nuvem:dono', pend: 'ps-nuvem:pendentes', curS: 'ps-nuvem:cursor-sessoes', curA: 'ps-nuvem:cursor-ajustes', ultima: 'ps-nuvem:ultima' };
 const lerJ = (k, p) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : p; } catch { return p; } };
 const gravarJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço: tenta de novo depois */ } };
 const tirar = (k) => { try { localStorage.removeItem(k); } catch { /* ignora */ } };
 
 /* ---------- Estado ---------- */
-const estado = { usuario: null, status: 'visitante', pendentes: 0, ultima: lerJ(K.ultima, null), erro: '', progresso: null };
+const estado = { perfil: lerJ('ps-nuvem:perfil', null), usuario: null, status: 'visitante', pendentes: 0, ultima: lerJ(K.ultima, null), erro: '', progresso: null };
 const assinantes = new Set();
 export const getEstadoNuvem = () => estado;
 export const logado = () => !!estado.usuario;
 export function assinarNuvem(fn) { assinantes.add(fn); return () => assinantes.delete(fn); }
-function mudar(parcial) { Object.assign(estado, parcial); assinantes.forEach((fn) => { try { fn(estado); } catch (e) { console.error(e); } }); }
+function mudar(parcial) { Object.assign(estado, parcial); [...assinantes].forEach((fn) => { try { fn(estado); } catch (e) { console.error(e); } }); }
 
 /* ---------- Pendências (o que ainda não chegou na conta) ---------- */
 let pend = lerJ(K.pend, null) || { s: {}, d: {}, a: {} };
@@ -109,6 +109,7 @@ export function traduzirErro(e) {
   if (/provider is not enabled|unsupported provider/.test(m)) return 'Essa forma de entrar ainda não está disponível.';
   if (/same password|different from the old/.test(m)) return 'A nova senha precisa ser diferente da antiga.';
   if (/expired|invalid.*(token|code|flow)|code verifier/.test(m)) return 'Esse link expirou ou já foi usado. Peça um novo.';
+  if (/session missing|not authenticated|no session/.test(m)) return 'Esse link expirou ou já foi usado. Peça um novo em "Esqueci minha senha".';
   return 'Não foi possível concluir agora. Tente de novo em instantes.';
 }
 async function chamar(fn) {
@@ -129,10 +130,13 @@ export async function provedoresAtivos() {
 }
 
 export const entrarComEmail = (email, senha) => chamar((c) => c.auth.signInWithPassword({ email: email.trim(), password: senha }));
-export async function cadastrar(nome, email, senha) {
-  const r = await chamar((c) => c.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim().slice(0, 40) }, emailRedirectTo: enderecoSite() } }));
+/** Cria a conta. Idade e onde estuda vão junto e o banco já cria o perfil com eles. */
+export async function cadastrar(nome, email, senha, { idade, ensino } = {}) {
+  const dados = { nome: nome.trim().slice(0, 40), idade: String(idade), ensino };
+  const r = await chamar((c) => c.auth.signUp({ email: email.trim(), password: senha, options: { data: dados, emailRedirectTo: enderecoSite() } }));
   if (!r.ok) return r;
   if (nome.trim()) A.salvarPrefs({ nome: nome.trim().slice(0, 40) });
+  if (ENSINOS[ensino]) A.salvarPrefs({ ensino }); // o site já se ajusta (faculdade mostra Provas e notas)
   // Sem sessão = falta confirmar o e-mail. Lista de identidades vazia = e-mail que já tinha conta.
   const jaExiste = r.data?.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0;
   return { ok: true, confirmar: !r.data?.session, jaExiste };
@@ -169,9 +173,9 @@ export async function apagarDadosDaConta() {
 }
 async function limparAparelho() {
   const espera = A.limparAparelho();
-  [K.dono, K.pend, K.curS, K.curA, K.ultima].forEach(tirar);
+  [K.dono, K.pend, K.curS, K.curA, K.ultima, K.perfil].forEach(tirar);
   pend = { s: {}, d: {}, a: {} };
-  mudar({ usuario: null, status: 'visitante', pendentes: 0, ultima: null, progresso: null });
+  mudar({ perfil: null, usuario: null, status: 'visitante', pendentes: 0, ultima: null, progresso: null });
   await espera;
 }
 async function saiuDeFora() { await limparAparelho(); location.reload(); } // conta encerrada em outro lugar
@@ -203,6 +207,8 @@ async function entrou(usuario) {
   }
   await sincronizar({ primeiraVez });
   if (primeiraVez && estado.status !== 'offline' && estado.status !== 'erro') gravarJ(K.dono, usuario.id);
+  // Conta sem idade ou sem "onde estuda" (ex.: entrou pelo Google): pede para completar, uma vez por aparelho.
+  if (primeiraVez && estado.perfil && perfilIncompleto()) location.hash = '#perfil?completar=1';
 }
 
 /* ---------- Sincronizar ---------- */
@@ -215,6 +221,7 @@ export function sincronizar(opcoes = {}) {
       mudar({ status: 'salvando' });
       await puxar(opcoes);
       await empurrar();
+      await carregarPerfil();
       const agora = new Date().toISOString();
       gravarJ(K.ultima, agora);
       mudar({ status: 'salvo', ultima: agora, erro: '', progresso: null });
@@ -346,6 +353,59 @@ async function empurrar() {
     }
   })().finally(() => { empurrando = null; });
   return empurrando;
+}
+
+/* ---------- Perfil: idade e onde estuda ---------- */
+export const ENSINOS = { escola: 'Escola ou cursinho', faculdade: 'Faculdade ou universidade' };
+export const IDADE_MIN = 5, IDADE_MAX = 120;
+const DIA_MS = 864e5;
+export const perfilIncompleto = () => !estado.perfil || estado.perfil.idade == null || !estado.perfil.ensino;
+/** Quando idade e "onde estuda" podem mudar de novo (null = já pode). */
+export function proximaMudancaPerfil() {
+  const t = Date.parse(estado.perfil?.alterado_em || '');
+  return Number.isFinite(t) && t + DIA_MS > Date.now() ? new Date(t + DIA_MS) : null;
+}
+function aplicarPerfil(p) {
+  estado.perfil = p; gravarJ(K.perfil, p);
+  if (p?.ensino && A.prefs().ensino !== p.ensino) A.salvarPrefs({ ensino: p.ensino }); // o perfil manda
+  mudar({ perfil: p });
+}
+const CAMPOS_PERFIL = 'idade,ensino,alterado_em,criado_em';
+/** Lê o perfil da conta (contas antigas ganham um perfil vazio). */
+async function carregarPerfil() {
+  if (!estado.usuario) return;
+  const c = await obterCliente();
+  let p = falhou(await c.from('perfis').select(CAMPOS_PERFIL).eq('user_id', estado.usuario.id).maybeSingle());
+  if (!p) p = falhou(await c.from('perfis').insert({ user_id: estado.usuario.id }).select(CAMPOS_PERFIL).single());
+  aplicarPerfil(p);
+}
+export const atualizarPerfil = () => carregarPerfil().then(() => ({ ok: true }), (e) => ({ ok: false, erro: traduzirErro(e) }));
+/** Muda idade e onde estuda. O banco só deixa uma mudança a cada 24 horas. */
+export async function salvarPerfil({ idade, ensino }) {
+  if (!estado.usuario) return { ok: false, erro: 'Entre na sua conta para mudar o perfil.' };
+  idade = Number(idade);
+  if (!Number.isInteger(idade) || idade < IDADE_MIN || idade > IDADE_MAX) return { ok: false, erro: `Escreva sua idade em anos, de ${IDADE_MIN} a ${IDADE_MAX}.` };
+  if (!ENSINOS[ensino]) return { ok: false, erro: 'Escolha onde você estuda.' };
+  const p = estado.perfil;
+  if (p && p.idade === idade && p.ensino === ensino) return { ok: true, igual: true };
+  const r = await chamar((c) => c.from('perfis').update({ idade, ensino }).eq('user_id', estado.usuario.id).select(CAMPOS_PERFIL).single());
+  if (!r.ok) {
+    if (/perfil_um_por_dia/.test(r.bruto?.message || '')) {
+      const quando = new Date(r.bruto.hint || Date.now() + DIA_MS);
+      await carregarPerfil().catch(() => {});
+      return { ok: false, travado: true, liberaEm: quando, erro: `Você já mudou seu perfil nas últimas 24 horas. Poderá mudar de novo ${textoQuando(quando)}.` };
+    }
+    return r;
+  }
+  aplicarPerfil(r.data);
+  return { ok: true };
+}
+/** "hoje às 14:30", "amanhã às 09:05" ou "em 12/12 às 09:05". */
+export function textoQuando(d) {
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const dia = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dif = Math.round((dia(d) - dia(new Date())) / DIA_MS);
+  return dif <= 0 ? `hoje às ${hora}` : dif === 1 ? `amanhã às ${hora}` : `em ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${hora}`;
 }
 
 /* ---------- Lembrete para entrar ---------- */

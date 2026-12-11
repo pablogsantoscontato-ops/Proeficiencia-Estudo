@@ -16,6 +16,7 @@ export function montar(el, params = {}) {
   desmontar();
   const est = N.getEstadoNuvem();
   if (params.nova) return telaNovaSenha(el);
+  if (params.modo === 'esqueci') return telaEsqueci(el, params.email || '');
   if (est.usuario) return telaConta(el);
   return telaEntrar(el, params.modo === 'criar' ? 'criar' : 'entrar');
 }
@@ -36,6 +37,7 @@ function telaEntrar(el, modo) {
       <div class="conta-provedores" id="ct-prov"></div>
       <form class="conta-form" id="ct-form" novalidate>
         ${modo === 'criar' ? `<div class="campo"><label for="ct-nome">Seu nome <small>(opcional)</small></label><input id="ct-nome" autocomplete="name" maxlength="40" value="${esc(A.prefs().nome || '')}"></div>` : ''}
+        ${modo === 'criar' ? camposPerfil() : ''}
         <div class="campo"><label for="ct-email">E-mail</label><input id="ct-email" type="email" inputmode="email" autocomplete="email" required maxlength="120" placeholder="seuemail@exemplo.com"></div>
         <div class="campo"><label for="ct-senha">Senha</label>
           <div class="campo-com-btn"><input id="ct-senha" type="password" autocomplete="${modo === 'criar' ? 'new-password' : 'current-password'}" required minlength="6" maxlength="72">
@@ -43,7 +45,7 @@ function telaEntrar(el, modo) {
           ${modo === 'criar' ? '<span class="dica">Pelo menos 6 letras ou números.</span>' : ''}</div>
         <div class="erros" id="ct-erro" role="alert" hidden></div>
         <button class="btn btn-primario btn-grande" type="submit" id="ct-ok">${modo === 'criar' ? 'Criar minha conta' : 'Entrar'}</button>
-        ${modo === 'entrar' ? '<button type="button" class="link-btn" id="ct-esqueci">Esqueci minha senha</button>' : ''}
+        ${modo === 'entrar' ? '<a class="link-btn" id="ct-esqueci" href="#conta?modo=esqueci">Esqueci minha senha</a>' : ''}
       </form>
       <div id="ct-resultado" aria-live="polite"></div>
       <a class="btn btn-fantasma conta-sem" href="#dashboard">Continuar sem conta</a>
@@ -62,6 +64,7 @@ function telaEntrar(el, modo) {
   </div>`;
 
   el.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => telaEntrar(el, b.dataset.modo)));
+  ligarEnsino(el);
   const senha = $('#ct-senha', el);
   $('#ct-ver', el).addEventListener('click', (e) => { const ver = senha.type === 'password'; senha.type = ver ? 'text' : 'password'; e.currentTarget.textContent = ver ? 'Esconder' : 'Mostrar'; e.currentTarget.setAttribute('aria-pressed', ver); });
   const erro = (t) => { const x = $('#ct-erro', el); x.textContent = t; x.hidden = !t; };
@@ -82,6 +85,11 @@ function telaEntrar(el, modo) {
     const email = $('#ct-email', el).value.trim(), s = senha.value;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { erro('Digite um e-mail válido, como seunome@gmail.com.'); $('#ct-email', el).focus(); return; }
     if (s.length < 6) { erro('A senha precisa ter pelo menos 6 letras ou números.'); senha.focus(); return; }
+    let perfil = null;
+    if (modo === 'criar') {
+      perfil = lerPerfil(el);
+      if (perfil.erro) { erro(perfil.erro); perfil.foco?.focus(); return; }
+    }
     const bt = $('#ct-ok', el); bt.disabled = true; bt.textContent = modo === 'criar' ? 'Criando…' : 'Entrando…';
     if (modo === 'entrar') {
       const r = await N.entrarComEmail(email, s);
@@ -95,7 +103,7 @@ function telaEntrar(el, modo) {
       location.hash = '#conta';
       return;
     }
-    const r = await N.cadastrar($('#ct-nome', el)?.value || '', email, s);
+    const r = await N.cadastrar($('#ct-nome', el)?.value || '', email, s, perfil);
     bt.disabled = false; bt.textContent = 'Criar minha conta';
     if (!r.ok) { erro(r.erro); return; }
     if (r.jaExiste) { erro('Esse e-mail já tem conta. Toque em "Entrar" (ou em "Esqueci minha senha").'); return; }
@@ -111,14 +119,87 @@ function telaEntrar(el, modo) {
     location.hash = '#conta';
   });
 
-  $('#ct-esqueci', el)?.addEventListener('click', async () => {
+  $('#ct-esqueci', el)?.addEventListener('click', (e) => {
     const email = $('#ct-email', el).value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { erro('Escreva seu e-mail no campo acima e toque de novo em "Esqueci minha senha".'); $('#ct-email', el).focus(); return; }
-    const r = await N.esqueciSenha(email);
-    if (!r.ok) { erro(r.erro); return; }
-    $('#ct-resultado', el).innerHTML = `<div class="conta-aviso">${icone('check')}<div><b>Enviamos um link para ${esc(email)}</b><p>Abra o e-mail e toque no link para criar uma senha nova. Veja também a caixa de spam.</p></div></div>`;
+    if (email) { e.preventDefault(); location.hash = '#conta?' + new URLSearchParams({ modo: 'esqueci', email }); }
   });
   desassinar = N.assinarNuvem((s) => { if (s.usuario && location.hash.startsWith('#conta')) window.dispatchEvent(new HashChangeEvent('hashchange')); });
+}
+
+/* ---------- Idade e onde estuda (só no cadastro; depois, em Meu perfil) ---------- */
+export function camposPerfil(p = {}, travado = false) {
+  return `<div class="campo"><label for="ct-idade">Sua idade</label>
+      <input id="ct-idade" type="number" inputmode="numeric" min="${N.IDADE_MIN}" max="${N.IDADE_MAX}" step="1" required placeholder="Ex.: 17" value="${p.idade ?? ''}" ${travado ? 'disabled' : ''} class="campo-idade"></div>
+    <fieldset class="campo campo-ensino"><legend>Onde você estuda?</legend>
+      <div class="ensino-opcoes" id="ct-ensino">${Object.entries(N.ENSINOS).map(([v, t]) => `<button type="button" class="ensino-op${p.ensino === v ? ' ativo' : ''}" data-ensino="${v}" aria-pressed="${p.ensino === v}" ${travado ? 'disabled' : ''}>${icone(v === 'faculdade' ? 'capelo' : 'livro')}<span>${t}</span></button>`).join('')}</div>
+      <span class="dica">Faculdade mostra a página Provas e notas (semestre, notas, peso e ADOs).</span></fieldset>`;
+}
+export function ligarEnsino(el) {
+  const box = $('#ct-ensino', el); if (!box) return;
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ensino]'); if (!b || b.disabled) return;
+    box.querySelectorAll('[data-ensino]').forEach((x) => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-pressed', x === b); });
+  });
+}
+export function lerPerfil(el) {
+  const campo = $('#ct-idade', el);
+  const idade = Number(campo.value);
+  const ensino = $('#ct-ensino [aria-pressed="true"]', el)?.dataset.ensino || '';
+  if (!campo.value.trim() || !Number.isInteger(idade) || idade < N.IDADE_MIN || idade > N.IDADE_MAX) return { erro: `Escreva sua idade em anos (de ${N.IDADE_MIN} a ${N.IDADE_MAX}).`, foco: campo };
+  if (!ensino) return { erro: 'Escolha onde você estuda: escola ou cursinho, ou faculdade.', foco: $('#ct-ensino button', el) };
+  return { idade, ensino };
+}
+
+/* ---------- Esqueci minha senha ---------- */
+function telaEsqueci(el, emailInicial) {
+  el.innerHTML = `
+  <div class="cab-pagina entra"><div><h1>Esqueci minha senha</h1>
+    <p class="sub">Sem problema. Vamos mandar um link para o seu e-mail para você criar uma senha nova. Seus estudos continuam salvos.</p></div></div>
+  <div class="conta-grade">
+    <section class="card entra conta-card">
+      <form class="conta-form" id="eq-form" novalidate>
+        <div class="campo"><label for="eq-email">O e-mail da sua conta</label>
+          <input id="eq-email" type="email" inputmode="email" autocomplete="email" required maxlength="120" placeholder="seuemail@exemplo.com" value="${esc(emailInicial)}"></div>
+        <div class="erros" id="eq-erro" role="alert" hidden></div>
+        <button class="btn btn-primario btn-grande" type="submit" id="eq-ok">Enviar link para criar senha nova</button>
+      </form>
+      <div id="eq-resultado" aria-live="polite"></div>
+      <a class="btn btn-fantasma conta-sem" href="#conta">${icone('esq')} Voltar para Entrar</a>
+    </section>
+    <aside class="card entra conta-info">
+      <h2>${icone('ajuda')} Como funciona</h2>
+      <ol class="passos-lista">
+        <li>Escreva o e-mail que você usou para criar a conta.</li>
+        <li>Abra a mensagem que vai chegar (veja também o spam e as promoções).</li>
+        <li>Toque no link: o site abre na tela <b>Criar senha nova</b>.</li>
+        <li>Escolha a senha nova e pronto, você já entra.</li>
+      </ol>
+      <p class="mini">Entrou com o Google? Então não tem senha aqui: é só tocar em "Continuar com Google".</p>
+    </aside>
+  </div>`;
+  const er = (t) => { const x = $('#eq-erro', el); x.textContent = t; x.hidden = !t; };
+  const enviar = async (email, bt) => {
+    bt.disabled = true; const txt = bt.textContent; bt.textContent = 'Enviando…';
+    const r = await N.esqueciSenha(email);
+    bt.textContent = txt;
+    if (!r.ok) { bt.disabled = false; er(r.erro); return false; }
+    setTimeout(() => { bt.disabled = false; }, 60000); // evita mandar vários e-mails seguidos
+    return true;
+  };
+  $('#eq-form', el).addEventListener('submit', async (e) => {
+    e.preventDefault(); er('');
+    const email = $('#eq-email', el).value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { er('Digite um e-mail válido, como seunome@gmail.com.'); $('#eq-email', el).focus(); return; }
+    if (!(await enviar(email, $('#eq-ok', el)))) return;
+    $('#eq-form', el).hidden = true;
+    $('#eq-resultado', el).innerHTML = `<div class="conta-aviso">${icone('check')}<div><b>Pronto! Se existir uma conta com ${esc(email)}, o link chega em instantes.</b>
+      <p>Abra o e-mail e toque no link para criar a senha nova. Não chegou? Veja o spam, espere 1 minuto e peça de novo.</p></div></div>
+      <div class="botoes-col"><button type="button" class="btn btn-sec" id="eq-de-novo" disabled>Mandar o link de novo</button>
+      <button type="button" class="btn btn-fantasma" id="eq-outro">Usar outro e-mail</button></div>`;
+    const novo = $('#eq-de-novo', el); setTimeout(() => { novo.disabled = false; }, 60000);
+    novo.addEventListener('click', async () => { if (await enviar(email, novo)) aviso('Link enviado de novo. Confira a caixa de entrada e o spam.', 'ok', 6000); else aviso($('#eq-erro', el).textContent, 'erro', 6000); });
+    $('#eq-outro', el).addEventListener('click', () => telaEsqueci(el, ''));
+  });
 }
 
 function mostrarReenvio(el, email) {
@@ -137,6 +218,16 @@ function mostrarReenvio(el, email) {
 
 /* ---------- Nova senha (veio do link do e-mail) ---------- */
 function telaNovaSenha(el) {
+  const s = N.getEstadoNuvem();
+  if (!s.usuario && s.status !== 'conectando') {
+    el.innerHTML = `<div class="cab-pagina entra"><div><h1>Criar senha nova</h1></div></div>
+    <section class="card entra conta-card"><div class="conta-aviso aviso-alerta">${icone('alerta')}<div><b>Esse link expirou ou já foi usado</b>
+      <p>Por segurança, cada link só funciona uma vez e por pouco tempo. Peça um novo.</p></div></div>
+      <a class="btn btn-primario btn-grande" href="#conta?modo=esqueci">Pedir um link novo</a>
+      <a class="btn btn-fantasma conta-sem" href="#conta">Voltar para Entrar</a></section>`;
+    desassinar = N.assinarNuvem((st) => { if (st.usuario) telaNovaSenha(el); });
+    return;
+  }
   el.innerHTML = `<div class="cab-pagina entra"><div><h1>Criar senha nova</h1><p class="sub">Escolha a senha que vai usar daqui para frente.</p></div></div>
   <section class="card entra conta-card"><form class="conta-form" id="ns-form" novalidate>
     <div class="campo"><label for="ns-1">Senha nova</label><input id="ns-1" type="password" autocomplete="new-password" minlength="6" maxlength="72" required></div>
@@ -155,6 +246,11 @@ function telaNovaSenha(el) {
 }
 
 /* ---------- Já entrou: a conta ---------- */
+function resumoPerfil() {
+  const p = N.getEstadoNuvem().perfil;
+  if (N.perfilIncompleto()) return 'Complete seu perfil: idade e onde estuda';
+  return `${p.idade} anos · ${esc(N.ENSINOS[p.ensino])}`;
+}
 function textoStatus(s) {
   const quando = s.ultima ? new Date(s.ultima).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
   if (s.status === 'salvando') {
@@ -183,6 +279,7 @@ function telaConta(el) {
         <span class="avatar avatar-grande">${foto ? `<img src="${esc(foto)}" alt="" referrerpolicy="no-referrer">` : nome ? esc(nome[0].toUpperCase()) : icone('usuario')}</span>
         <div><b>${esc(nome || 'Sua conta')}</b><small>${esc(u.email || '')}</small><small>Entrou com ${provedor === 'email' ? 'e-mail e senha' : esc(NOMES[provedor] || provedor)}</small></div>
       </div>
+      <a class="conta-perfil-resumo" href="#perfil">${icone('usuario')}<span>${resumoPerfil()}</span><b>Meu perfil ›</b></a>
       <div class="conta-status" id="ct-status" role="status" aria-live="polite"></div>
       <div class="conta-numeros"><div><small>Sessões de estudo</small><b>${reais.toLocaleString('pt-BR')}</b></div><div><small>Matérias</small><b>${A.materias().length}</b></div><div><small>Provas marcadas</small><b>${A.provas().length}</b></div></div>
       <div class="botoes-col">
