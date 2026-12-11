@@ -46,7 +46,7 @@ export function criarBusca(raiz, op) {
   raiz.innerHTML = `
     <div class="busca entra">
       <div class="busca-campo">${icone('busca')}
-        <input class="busca-input" type="search" placeholder="${op.placeholder}" aria-label="${op.placeholder}" autocomplete="off">
+        <input class="busca-input" type="search" maxlength="80" placeholder="${op.placeholder}" aria-label="${op.placeholder}" autocomplete="off">
         <kbd class="busca-atalho">/</kbd>
         <button class="btn-icone busca-limpar" type="button" aria-label="Limpar pesquisa" hidden>${icone('x')}</button>
       </div>

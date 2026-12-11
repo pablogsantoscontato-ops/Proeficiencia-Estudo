@@ -78,6 +78,9 @@ export function registros() {
   return cacheRegistros;
 }
 function salvarRegistros(lista) {
+  // garantia final: nunca gravar duas sessões com o mesmo ID
+  const ids = new Set();
+  lista.forEach((r) => { while (ids.has(r.id)) r.id = novoId(); ids.add(r.id); });
   lista.sort(ordenar);
   const ok = gravar(CH.registros, lista);
   if (ok) cacheRegistros = lista; else cacheRegistros = null;
@@ -137,6 +140,14 @@ export function salvarRegistro(dados) {
 export function excluirRegistro(id) {
   const atual = registros(); const lista = atual.filter((r) => r.id !== id);
   if (lista.length !== atual.length) salvarRegistros(lista);
+}
+/** Exclui várias sessões de uma vez. Retorna quantas saíram (-1 se não conseguiu salvar). */
+export function excluirVarios(ids) {
+  const alvo = new Set(ids);
+  const atual = registros(); const lista = atual.filter((r) => !alvo.has(r.id));
+  const n = atual.length - lista.length;
+  if (!n) return 0;
+  return salvarRegistros(lista) === false ? -1 : n;
 }
 export function removerDemonstracao() {
   const lista = registros().filter((r) => !r.demo);

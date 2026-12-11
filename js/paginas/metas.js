@@ -5,6 +5,7 @@ import { metas, salvarMetas, materias, salvarMaterias, registros, corLivre, LIMI
 import { icone } from '../icones.js';
 import { $, $$, esc, anel, animarProgresso, contar, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { graficoSobDemanda, cores, hexAlpha } from '../graficos.js';
+import { botaoSelecionar, barraSelecao, ajustarParcial, caixaItem } from '../componentes/selecao.js';
 
 /** Formulário da meta geral (usado aqui, nas Configurações e nas boas-vindas). */
 export function formMetasHTML(m) {
@@ -79,8 +80,9 @@ export function montar(el) {
   </section>
 
   <section class="card entra">
-    <div class="card-cab"><h2>${icone('tag')} Matérias e metas por matéria</h2><span class="pilula" id="qtd-mat"></span></div>
+    <div class="card-cab"><h2>${icone('tag')} Matérias e metas por matéria</h2><div class="cab-acoes"><span class="pilula" id="qtd-mat"></span>${botaoSelecionar('mat-sel')}</div></div>
     <p class="mini">Coloque 0 na meta se a matéria não tiver meta diária. As cores aparecem nos gráficos e no calendário.</p>
+    <div class="sel-barra" id="mat-barra" hidden></div>
     <div id="lista-materias"></div>
     <form class="nova-mat" id="nova-mat" novalidate>
       <p class="nova-mat-tit">Adicionar matéria</p>
@@ -106,9 +108,22 @@ export function montar(el) {
   /* ---------- Matérias (edição em lista) ---------- */
   let lista = materias();
   const usadas = new Map(); registros().forEach((r) => usadas.set(r.materia, (usadas.get(r.materia) || 0) + 1));
+  let selModo = false; const sel = new Set();
+  function renderBarra() {
+    const barra = $('#mat-barra', el);
+    barra.hidden = !selModo;
+    $('#mat-sel', el).setAttribute('aria-pressed', selModo);
+    $('#mat-sel', el).hidden = selModo || !lista.length;
+    if (!selModo) return;
+    barra.innerHTML = barraSelecao({ total: lista.length, n: sel.size });
+    ajustarParcial(barra, sel.size, lista.length);
+  }
   function renderMaterias() {
+    [...sel].forEach((n) => { if (!lista.some((x) => x.nome === n)) sel.delete(n); });
+    if (!lista.length) selModo = false;
     $('#qtd-mat', el).textContent = `${lista.length} de ${MAX_MATERIAS}`;
-    $('#lista-materias', el).innerHTML = lista.length ? `<ul class="mat-edit">${lista.map((x, i) => `<li data-i="${i}" style="--cor:${x.cor}">
+    $('#lista-materias', el).innerHTML = lista.length ? `<ul class="mat-edit${selModo ? ' com-sel' : ''}">${lista.map((x, i) => `<li data-i="${i}" style="--cor:${x.cor}" class="${sel.has(x.nome) ? 'marcado' : ''}">
+        ${selModo ? caixaItem(esc(x.nome), esc(x.nome), sel.has(x.nome)) : ''}
         <label class="mat-cor" title="Mudar cor"><input type="color" value="${x.cor}" data-campo="cor" aria-label="Cor de ${esc(x.nome)}"><i></i></label>
         <div class="mat-info">
           <label class="mat-nome-caixa" title="Clique para renomear">
@@ -121,9 +136,34 @@ export function montar(el) {
         <button type="button" class="btn-icone perigo mat-remover" data-remover="${i}" aria-label="Remover ${esc(x.nome)}" title="Remover">${icone('lixo')}</button></li>`).join('')}</ul>`
       : '<p class="mini">Nenhuma matéria ainda. Adicione abaixo.</p>';
     renderSugestoes();
+    renderBarra();
   }
   function salvar(msg) { salvarMaterias(lista); lista = materias(); renderMaterias(); renderProg(); if (msg) aviso(msg); }
+  $('#mat-sel', el).addEventListener('click', () => { selModo = true; sel.clear(); renderMaterias(); });
+  $('#mat-barra', el).addEventListener('change', (e) => {
+    if (!e.target.matches('[data-sel-todas]')) return;
+    if (e.target.checked) lista.forEach((x) => sel.add(x.nome)); else sel.clear();
+    renderMaterias();
+  });
+  $('#mat-barra', el).addEventListener('click', async (e) => {
+    if (e.target.closest('[data-sel-cancelar]')) { selModo = false; sel.clear(); renderMaterias(); return; }
+    if (!e.target.closest('[data-sel-apagar]') || !sel.size) return;
+    const todas = sel.size === lista.length;
+    const nomes = [...sel];
+    const ok = await confirmar({
+      titulo: todas ? 'Apagar todas as matérias?' : `Apagar ${nomes.length} ${nomes.length === 1 ? 'matéria' : 'matérias'}?`,
+      texto: `${nomes.length <= 4 ? nomes.join(', ') + '. ' : ''}Elas saem da lista e das metas. As sessões já registradas não são apagadas (dá para apagá-las em Registrar estudo → Histórico).`,
+      ok: 'Apagar', perigo: true,
+    });
+    if (!ok) return;
+    lista = lista.filter((x) => !sel.has(x.nome)); sel.clear(); selModo = false;
+    salvar(`${nomes.length} ${nomes.length === 1 ? 'matéria apagada' : 'matérias apagadas'}.`);
+  });
   $('#lista-materias', el).addEventListener('change', (e) => {
+    if (e.target.matches('[data-sel]')) {
+      const n = e.target.dataset.sel; if (e.target.checked) sel.add(n); else sel.delete(n);
+      e.target.closest('li').classList.toggle('marcado', e.target.checked); renderBarra(); return;
+    }
     const li = e.target.closest('[data-i]'); if (!li) return;
     const i = +li.dataset.i, campo = e.target.dataset.campo;
     if (campo === 'nome') {

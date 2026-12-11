@@ -1,7 +1,8 @@
 /* Registrar estudo (qualquer data) + histórico com pesquisa, filtro por matéria, edição e exclusão. */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { registros, registroPorId, excluirRegistro, materias, corMateria, LIMITE_OBS, LIMITE_MATERIA, DATA_MINIMA, nomeMateria } from '../armazenamento.js';
+import { botaoSelecionar, barraSelecao, ajustarParcial, caixaItem } from '../componentes/selecao.js';
+import { registros, registroPorId, excluirRegistro, excluirVarios, materias, corMateria, LIMITE_OBS, LIMITE_MATERIA, DATA_MINIMA, nomeMateria } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { esc, $, $$, aviso, confirmar, debounce, botaoAjuda, vazio, normalizar } from '../ui.js';
 import { salvarSessao, TEMPOS_RAPIDOS } from '../registroRapido.js';
@@ -52,13 +53,14 @@ export function montar(el, params) {
     </form>
 
     <section class="card entra" id="historico">
-      <div class="card-cab"><h2>${icone('livro')} Histórico</h2><span class="pilula" id="hist-qtd"></span></div>
+      <div class="card-cab"><h2>${icone('livro')} Histórico</h2><div class="cab-acoes"><span class="pilula" id="hist-qtd"></span>${botaoSelecionar('h-sel')}</div></div>
       <div class="hist-filtros">
         <div class="campo"><label for="h-mat">Matéria</label><select id="h-mat"><option value="">Todas</option></select></div>
         <div class="campo"><label for="h-data">Dia</label><input type="date" id="h-data" min="${DATA_MINIMA}" max="${hoje}"></div>
-        <div class="campo"><label for="h-txt">Pesquisar</label><input type="search" id="h-txt" placeholder="ex.: 07/12 ou verbos"></div>
+        <div class="campo"><label for="h-txt">Pesquisar</label><input type="search" id="h-txt" maxlength="60" placeholder="ex.: 07/12 ou verbos"></div>
         <div class="campo"><label for="h-ord">Ordem</label><select id="h-ord"><option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option><option value="longos">Mais longos</option></select></div>
       </div>
+      <div class="sel-barra" id="h-barra" hidden></div>
       <div id="hist-lista"></div>
     </section>
   </div>`;
@@ -159,6 +161,17 @@ export function montar(el, params) {
     const nomes = [...new Set([...materias().map((m) => m.nome), ...registros().map((r) => r.materia)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     f('h-mat').innerHTML = '<option value="">Todas</option>' + nomes.map((n) => `<option ${n === estado.filtroMat ? 'selected' : ''}>${esc(n)}</option>`).join('');
   }
+  const sel = new Set(); let selModo = false; let filtrados = [];
+  function renderBarraHist() {
+    const barra = f('h-barra');
+    barra.hidden = !selModo;
+    f('h-sel').hidden = selModo || !registros().length;
+    if (!selModo) return;
+    const ids = new Set(filtrados.map((r) => r.id));
+    [...sel].forEach((id) => { if (!ids.has(id)) sel.delete(id); });
+    barra.innerHTML = barraSelecao({ total: filtrados.length, n: sel.size, acao: 'Excluir' });
+    ajustarParcial(barra, sel.size, filtrados.length);
+  }
   function renderHistorico() {
     let lista = registros().slice();
     if (estado.filtroMat) lista = lista.filter((r) => r.materia === estado.filtroMat);
@@ -170,7 +183,10 @@ export function montar(el, params) {
     }
     if (estado.ordem === 'recentes') lista.reverse();
     else if (estado.ordem === 'longos') lista.sort((a, b) => b.minutos - a.minutos);
+    filtrados = lista;
     const n = registros().length;
+    if (!n) selModo = false;
+    renderBarraHist();
     const totalFiltro = lista.reduce((s, r) => s + r.minutos, 0);
     f('hist-qtd').textContent = `${n} ${n === 1 ? 'sessão' : 'sessões'}`;
     const box = f('hist-lista');
@@ -178,7 +194,8 @@ export function montar(el, params) {
     if (!lista.length) { box.innerHTML = vazio({ icone: 'busca', titulo: 'Nenhuma sessão encontrada', texto: 'Tente outra matéria, dia ou texto.', acao: '<button class="btn btn-sec btn-peq" id="h-limpar">Limpar filtros</button>' }); $('#h-limpar', box).onclick = limparFiltros; return; }
     const pag = lista.slice(0, estado.limite);
     box.innerHTML = `${estado.filtroMat || estado.filtroData || estado.filtroTxt ? `<p class="mini hist-soma">${lista.length} ${lista.length === 1 ? 'sessão' : 'sessões'} · total ${D.fmtDur(totalFiltro)}</p>` : ''}
-    <ul class="hist">${pag.map((r) => `<li class="hist-item" data-id="${r.id}">
+    <ul class="hist${selModo ? ' com-sel' : ''}">${pag.map((r) => `<li class="hist-item${sel.has(r.id) ? ' marcado' : ''}" data-id="${r.id}">
+        ${selModo ? caixaItem(r.id, `sessão de ${esc(r.materia)} em ${D.fmtData(r.data)}`, sel.has(r.id)) : ''}
         <span class="hist-cor" style="background:${corMateria(r.materia)}" aria-hidden="true"></span>
         <div class="hist-info">
           <b>${esc(r.materia)} <span class="muted">· ${esc(D.fmtDataMedia(r.data))}</span>${r.demo ? ' <span class="pilula roxo">demo</span>' : ''}</b>
@@ -195,7 +212,43 @@ export function montar(el, params) {
   }
   function limparFiltros() { estado.filtroMat = ''; estado.filtroData = ''; estado.filtroTxt = ''; f('h-mat').value = ''; f('h-data').value = ''; f('h-txt').value = ''; renderHistorico(); }
 
+  f('h-sel').addEventListener('click', () => { selModo = true; sel.clear(); renderHistorico(); });
+  f('h-barra').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-sel-todas]')) return;
+    if (e.target.checked) filtrados.forEach((r) => sel.add(r.id)); else sel.clear();
+    renderHistorico();
+  });
+  f('h-barra').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-sel-cancelar]')) { selModo = false; sel.clear(); renderHistorico(); return; }
+    if (!e.target.closest('[data-sel-apagar]') || !sel.size) return;
+    const escolhidas = registros().filter((r) => sel.has(r.id));
+    const min = escolhidas.reduce((s, r) => s + r.minutos, 0);
+    const todas = escolhidas.length === registros().length;
+    const ok = await confirmar({
+      titulo: todas ? 'Excluir todas as sessões?' : `Excluir ${escolhidas.length} ${escolhidas.length === 1 ? 'sessão' : 'sessões'}?`,
+      texto: `${D.fmtDur(min)} de estudo ${escolhidas.length === 1 ? 'será removido' : 'serão removidos'} do histórico e das estatísticas. Isso não pode ser desfeito — se quiser, baixe uma cópia antes em Configurações.`,
+      ok: 'Excluir', perigo: true,
+    });
+    if (!ok) return;
+    const n = excluirVarios([...sel]);
+    if (n < 0) { aviso('Não foi possível salvar a exclusão.', 'erro'); return; }
+    if (estado.editando && sel.has(estado.editando.id)) preencherNovo();
+    sel.clear(); selModo = false;
+    aviso(`${n} ${n === 1 ? 'sessão excluída' : 'sessões excluídas'}. Indicadores atualizados.`);
+    atualizarSelectMat(); renderHistorico();
+  });
+  f('hist-lista').addEventListener('change', (e) => {
+    if (!e.target.matches('[data-sel]')) return;
+    const id = e.target.dataset.sel; if (e.target.checked) sel.add(id); else sel.delete(id);
+    e.target.closest('li').classList.toggle('marcado', e.target.checked);
+    renderBarraHist();
+  });
   f('hist-lista').addEventListener('click', async (e) => {
+    if (selModo && !e.target.closest('.sel-check, a, button')) {
+      const cb = e.target.closest('.hist-item')?.querySelector('[data-sel]');
+      if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+      return;
+    }
     const b = e.target.closest('[data-acao]'); if (!b) return;
     const r = registroPorId(b.closest('[data-id]').dataset.id); if (!r) return;
     if (b.dataset.acao === 'editar') { preencherEdicao(r); f('form-reg').scrollIntoView({ behavior: 'smooth', block: 'start' }); f('f-mat').focus({ preventScroll: true }); return; }

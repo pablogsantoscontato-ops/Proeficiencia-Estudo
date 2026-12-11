@@ -1,10 +1,10 @@
 /* Timer de foco (estilo Pomodoro) — a sessão concluída vira registro de estudo automaticamente. */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { materias, configFoco, salvarConfigFoco, corMateria, registros } from '../armazenamento.js';
+import { materias, configFoco, salvarConfigFoco, corMateria, registros, excluirRegistro, registroPorId } from '../armazenamento.js';
 import * as T from '../timer.js';
 import { icone } from '../icones.js';
-import { $, $$, esc, aviso, botaoAjuda } from '../ui.js';
+import { $, $$, esc, aviso, botaoAjuda, confirmar } from '../ui.js';
 
 let desassinar = null;
 
@@ -70,6 +70,13 @@ export function montar(el, params) {
 
   const f = (id) => $('#' + id, el);
   const palco = f('palco');
+  f('foco-hoje').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-excluir]'); if (!b) return;
+    const r = registroPorId(b.dataset.excluir); if (!r) return;
+    const ok = await confirmar({ titulo: 'Excluir sessão?', texto: `${D.fmtDur(r.minutos)} de ${r.materia} hoje serão removidos.`, ok: 'Excluir', perigo: true });
+    if (!ok) return;
+    excluirRegistro(r.id); aviso('Sessão excluída.'); renderHoje();
+  });
 
   function render(e, evento) {
     palco.dataset.modo = e.modo;
@@ -96,7 +103,20 @@ export function montar(el, params) {
     const doTimer = registros().filter((r) => r.data === hoje && /pelo timer/.test(r.obs)).length;
     f('foco-hoje').innerHTML = `<div class="resumo-grade"><div><small>Estudado hoje</small><b>${D.fmtDur(total)}</b></div><div><small>Meta do dia</small><b>${total >= meta ? 'batida ✓' : 'faltam ' + D.fmtDur(meta - total)}</b></div></div>
       ${d ? `<div class="mat-chips">${[...d.materias.entries()].map(([n, m]) => `<span class="mat-chip"><i class="ponto" style="background:${corMateria(n)}"></i>${esc(n)} <b>${D.fmtDur(m, true)}</b></span>`).join('')}</div>` : ''}
-      <p class="mini">${doTimer ? `${doTimer} ${doTimer === 1 ? 'sessão veio' : 'sessões vieram'} do timer hoje.` : 'Dica: comece com um bloco de 25 minutos sem celular por perto.'}</p>`;
+      <p class="mini">${doTimer ? `${doTimer} ${doTimer === 1 ? 'sessão veio' : 'sessões vieram'} do timer hoje.` : 'Dica: comece com um bloco de 25 minutos sem celular por perto.'}</p>
+      ${sessoesHoje(hoje)}`;
+  }
+  /** Sessões de hoje com editar/excluir — para corrigir um bloco que ficou com tempo errado. */
+  function sessoesHoje(hoje) {
+    const l = registros().filter((r) => r.data === hoje).reverse();
+    return `<div class="hoje-sessoes">
+      <p class="hoje-tit">Sessões de hoje</p>
+      ${l.length ? `<ul>${l.map((r) => `<li data-id="${r.id}"><i class="ponto" style="background:${corMateria(r.materia)}"></i>
+        <span class="hs-txt"><b>${esc(r.materia)}</b> · ${D.fmtDur(r.minutos, true)}${r.inicio ? ` <small>às ${r.inicio}</small>` : ''}${/pelo timer/.test(r.obs) ? ' <small class="hs-timer">timer</small>' : ''}</span>
+        <a class="btn-icone" href="#registrar?id=${r.id}" aria-label="Editar sessão de ${esc(r.materia)}" title="Editar">${icone('editar')}</a>
+        <button type="button" class="btn-icone perigo" data-excluir="${r.id}" aria-label="Excluir sessão de ${esc(r.materia)}" title="Excluir">${icone('lixo')}</button></li>`).join('')}</ul>` : '<p class="mini">Nenhuma sessão hoje ainda.</p>'}
+      <p class="mini hoje-ajuda">Esqueceu de ligar ou de parar o timer? Corrija o tempo no lápis ou <a href="#registrar?novo=1">registre à mão</a>.</p>
+    </div>`;
   }
 
   desassinar = T.assinar(render);
@@ -120,7 +140,9 @@ export function montar(el, params) {
 
   const salvarCfg = () => {
     const lim = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v || a)));
-    salvarConfigFoco({ foco: lim(f('c-foco').value, 1, 180), curta: lim(f('c-curta').value, 1, 60), longa: lim(f('c-longa').value, 1, 90), ciclos: +f('c-ciclos').value, autoRegistrar: f('c-auto').checked, som: f('c-som').checked });
+    const v = { foco: lim(f('c-foco').value, 1, 180), curta: lim(f('c-curta').value, 1, 60), longa: lim(f('c-longa').value, 1, 90) };
+    f('c-foco').value = v.foco; f('c-curta').value = v.curta; f('c-longa').value = v.longa; // mostra o valor corrigido
+    salvarConfigFoco({ ...v, ciclos: +f('c-ciclos').value, autoRegistrar: f('c-auto').checked, som: f('c-som').checked });
     T.aplicarConfig();
   };
   $$('#f-cfg input, #f-cfg select', el).forEach((i) => i.addEventListener('change', () => { salvarCfg(); aviso('Ajustes do timer salvos.'); }));

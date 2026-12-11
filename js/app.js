@@ -176,6 +176,11 @@ function iniciar() {
   $('#tema-movel').addEventListener('click', alternarTema);
   $('#pular').addEventListener('click', (e) => { e.preventDefault(); $('#conteudo').focus(); });
   document.addEventListener('keydown', atalhos);
+  // Campos numéricos: "maxlength" não vale para type=number, então limitamos aqui (evita números absurdos colados).
+  document.addEventListener('input', (e) => {
+    const i = e.target;
+    if (i instanceof HTMLInputElement && i.type === 'number' && i.value.length > 5) i.value = i.value.slice(0, 5);
+  });
   window.addEventListener('hashchange', navegar);
 
   /* Páginas de leitura se atualizam sozinhas quando os dados mudam (ex.: estudo salvo pela Lumi). */

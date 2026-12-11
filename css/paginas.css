@@ -644,3 +644,42 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .anos-barra { height: 6px; border-radius: 6px; background: var(--card-2); overflow: hidden; }
 .anos-barra i { display: block; height: 100%; border-radius: inherit; background: var(--roxo); }
 .anos-lista b { font-variant-numeric: tabular-nums; font-size: .82rem; }
+
+/* ---------- Seleção em massa ---------- */
+.cab-acoes { display: flex; align-items: center; gap: 8px; }
+.btn-sel .ico { width: 14px; height: 14px; }
+.sel-barra {
+  display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
+  margin: 0 0 var(--e3); padding: 8px 10px 8px 14px; border-radius: var(--r-lg);
+  background: var(--marca-10); border: 1px solid var(--marca-20); animation: entrar .25s var(--ease) both;
+}
+.sel-barra[hidden] { display: none; }
+.sel-todas { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; font-weight: 600; cursor: pointer; }
+.sel-conta { font-size: .8rem; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.sel-botoes { display: flex; gap: 6px; margin-left: auto; }
+.sel-barra input[type="checkbox"], .sel-check input { width: 18px; height: 18px; accent-color: var(--roxo); cursor: pointer; margin: 0; }
+.sel-check { display: grid; place-items: center; width: 28px; height: 28px; cursor: pointer; flex: none; }
+.mat-edit.com-sel li { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+.mat-edit li.marcado, .hist-item.marcado { border-color: var(--roxo); background: color-mix(in srgb, var(--marca-10) 60%, var(--card)); }
+.hist.com-sel .hist-item { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+.hist.com-sel .hist-acoes { display: none; }
+@media (max-width: 640px) {
+  .mat-edit.com-sel li { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  .mat-edit.com-sel .mat-passo { grid-column: 3 / 4; }
+  .mat-edit.com-sel .mat-remover { grid-column: 4; }
+  .sel-botoes { margin-left: 0; width: 100%; }
+  .sel-botoes .btn { flex: 1; }
+}
+
+/* ---------- Timer: sessões de hoje ---------- */
+.hoje-sessoes { margin-top: var(--e4); padding-top: var(--e3); border-top: 1px solid var(--borda); }
+.hoje-tit { margin: 0 0 6px; font-size: .68rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-3); }
+.hoje-sessoes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
+.hoje-sessoes li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--borda); font-size: .86rem; }
+.hoje-sessoes li:last-child { border-bottom: 0; }
+.hs-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-txt small { color: var(--texto-3); }
+.hs-timer { padding: 1px 6px; border-radius: 4px; background: var(--card-2); font-size: .68rem; }
+.hoje-sessoes .btn-icone { width: 32px; height: 32px; }
+.hoje-ajuda { margin: 8px 0 0; }
+.hist.com-sel .hist-item { cursor: pointer; user-select: none; }

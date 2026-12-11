@@ -94,8 +94,10 @@ export function lerCSV(texto) {
   an.formato = 'csv'; an.exportadoEm = null; an.versao = null;
   an.metas = undefined; an.prefs = undefined; an.dicas = undefined; an.chat = undefined; an.materias = undefined; an.foco = undefined;
   // A planilha não traz IDs: reaproveita o ID de uma sessão idêntica já existente para não duplicar.
-  const porSig = new Map(A.registros().map((r) => [A.assinatura(r), r]));
-  an.validos.forEach((r) => { const ex = porSig.get(A.assinatura(r)); if (ex) r.id = ex.id; });
+  // Cada ID existente é usado uma vez só: duas sessões idênticas na planilha não podem ganhar o mesmo ID.
+  const porSig = new Map();
+  A.registros().forEach((r) => { const k = A.assinatura(r); if (!porSig.has(k)) porSig.set(k, []); porSig.get(k).push(r.id); });
+  an.validos.forEach((r) => { const ids = porSig.get(A.assinatura(r)); if (ids && ids.length) r.id = ids.shift(); });
   return { ok: true, analise: an };
 }
 
