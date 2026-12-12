@@ -45,7 +45,7 @@ export function montar(el) {
   el.innerHTML = `
   <div class="cab-pagina entra">
     <div><div class="cab-titulo"><h1>Estatísticas</h1>${botaoAjuda('estatisticas')}</div>
-    <p class="sub">Gráficos que se ajustam ao período: de uma semana até 30 anos de estudo, sem travar.</p></div>
+    <p class="sub">Seu tempo de estudo por período, matéria, dia da semana e horário.</p></div>
   </div>
   <div class="filtros-est entra">
     <div class="segmentos" role="tablist" aria-label="Período">${FILTROS.map((f) => `<button role="tab" data-f="${f.id}" aria-selected="${f.id === filtro}">${f.rot}</button>`).join('')}</div>

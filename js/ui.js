@@ -34,7 +34,7 @@ export function aplicarPreferenciasVisuais() {
   html.classList.toggle('texto-grande', p.texto === 'grande');
   html.classList.toggle('texto-enorme', p.texto === 'enorme');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = tema === 'claro' ? '#F8F4EC' : '#0C0A0A';
+  if (meta) meta.content = tema === 'claro' ? '#F3F4F6' : '#0D0F12';
 }
 
 /* ---------- Avisos (toast) ---------- */

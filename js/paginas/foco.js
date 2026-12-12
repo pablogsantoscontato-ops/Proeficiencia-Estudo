@@ -36,7 +36,7 @@ export function montar(el, params) {
     </div>
     <div class="foco-acoes">
       <button type="button" class="btn-icone grande" id="b-reiniciar" aria-label="Reiniciar bloco" title="Reiniciar">${icone('reiniciar')}</button>
-      <button type="button" class="foco-play" id="b-play"><span id="play-txt">COMEÇAR</span></button>
+      <button type="button" class="foco-play" id="b-play"><span id="play-txt">Começar</span></button>
       <button type="button" class="btn-icone grande" id="b-pular" aria-label="Encerrar bloco agora" title="Encerrar bloco agora">${icone('pular')}</button>
     </div>
     <p class="foco-ciclo" id="ciclo"></p>
@@ -98,7 +98,7 @@ export function montar(el, params) {
     f('tempo').textContent = T.fmtRelogio(e.restanteMs);
     f('rotulo').textContent = e.modo === 'foco' ? (e.materia ? `Foco em ${e.materia}` : 'Foco') : T.MODOS[e.modo];
     f('fa-valor').style.strokeDashoffset = String(CIRC * (1 - Math.min(1, Math.max(0, e.progresso))));
-    f('play-txt').textContent = e.rodando ? 'PAUSAR' : e.restanteMs < e.totalMs ? 'CONTINUAR' : 'COMEÇAR';
+    f('play-txt').textContent = e.rodando ? 'Pausar' : e.restanteMs < e.totalMs ? 'Continuar' : 'Começar';
     f('b-play').classList.toggle('rodando', e.rodando);
     f('ciclo').innerHTML = `Bloco <b>#${e.ciclo}</b> de ${e.config.ciclos} · ${e.feitosHoje} ${e.feitosHoje === 1 ? 'bloco concluído' : 'blocos concluídos'} hoje`;
     $$('#foco-mats [data-mat]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.mat === e.materia));

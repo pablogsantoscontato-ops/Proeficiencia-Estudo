@@ -94,7 +94,7 @@ export function montar(el) {
           <div><b class="grande sec">${ind.hojeMin > ind.metaDia ? '+' + D.fmtDur(ind.hojeMin - ind.metaDia) : ind.hojeMin === ind.metaDia ? '✓' : D.fmtDur(ind.metaDia - ind.hojeMin)}</b><span>${ind.hojeMin > ind.metaDia ? 'acima da meta' : ind.hojeMin === ind.metaDia ? 'meta batida em cheio' : 'para bater a meta'}</span></div>
         </div>
         <div class="mat-chips">${matsHoje.map(([n, m]) => `<span class="mat-chip"><i class="ponto" style="background:${corMateria(n)}"></i>${esc(n)} <b>${D.fmtDur(m, true)}</b></span>`).join('')}</div>`
-    : vazio({ icone: 'livro', titulo: registros().length ? 'Nada registrado hoje ainda' : 'Nenhum estudo registrado ainda', texto: 'Use o cartão acima, o timer de foco ou o botão "Registrar estudo".', acao: '<a class="btn btn-primario" href="#foco">Começar um bloco de foco</a>' })}
+    : vazio({ icone: 'livro', titulo: registros().length ? 'Nada registrado hoje ainda' : 'Nenhum estudo registrado ainda', texto: 'Registre no cartão acima ou comece um bloco de foco.', acao: '<a class="btn btn-sec" href="#foco">Começar bloco de foco</a>' })}
     </div>
   </section>
 
