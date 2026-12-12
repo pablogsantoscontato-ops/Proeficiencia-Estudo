@@ -17,7 +17,7 @@ export const PREVIA_OBS = 160;
 export const MAX_PROVAS = 3000;
 export const LIMITE_PROVA_TXT = 300;
 /** Tipos de avaliação (escola e faculdade). */
-export const TIPOS_PROVA = ['P1', 'P2', 'P3', 'P4', 'ADO', 'Exame final', 'Recuperação', 'Trabalho', 'Seminário', 'Simulado', 'Lista', 'Prova prática'];
+export const TIPOS_PROVA = ['P1', 'P2', 'P3', 'P4', 'Substitutiva', 'ADO', 'Exame final', 'Recuperação', 'Trabalho', 'Seminário', 'Simulado', 'Lista', 'Prova prática'];
 export const MESES_SEMESTRE_PADRAO = { semestre1: 2, semestre2: 8 };
 export const LIMITE_MATERIA = 40;
 export const MAX_SESSAO_MIN = 16 * 60;
@@ -628,6 +628,29 @@ export const antecedenciaAviso = () => { const v = +prefs().antecedencia; return
 export const ehFaculdade = () => prefs().ensino === 'faculdade';
 /** ADO: atividade extra que vale pontos a mais (não entra na média ponderada; soma no fim). */
 export const ehADO = (p) => chaveMateria(p.tipo || '') === 'ado';
+/** Prova substitutiva ("Sub"): não entra sozinha na média; troca a menor nota das provas (P1, P2…) ou a prova que você perdeu. */
+export const ehSub = (p) => /^(sub|ps|substitutiva|prova substitutiva|prova sub)$/.test(chaveMateria(p.tipo || ''));
+const ehProvaP = (p) => /^p\s?\d$/.test(chaveMateria(p.tipo || ''));
+const nota10 = (p) => (p.nota / p.notaMax) * 10;
+/**
+ * Aplica a substitutiva de uma matéria. Devolve a lista que vale para a média (sem a Sub) e qual prova foi trocada.
+ * Regra: se você perdeu uma prova (data já passou e sem nota), a Sub ocupa o lugar dela.
+ * Senão, troca a menor nota entre P1, P2… (ou entre as provas, se não houver P1/P2), só se a Sub for maior.
+ */
+export function aplicarSub(lista) {
+  const regulares = lista.filter((p) => !ehADO(p) && !ehSub(p));
+  const sub = lista.filter((p) => ehSub(p) && p.nota != null).sort((a, b) => nota10(b) - nota10(a))[0];
+  if (!sub) return { lista: regulares, trocada: null, sub: null };
+  const cand = regulares.some(ehProvaP) ? regulares.filter(ehProvaP) : regulares;
+  const perdida = cand.filter((p) => p.nota == null && p.data < sub.data).sort((a, b) => b.peso - a.peso)[0];
+  let alvo = perdida;
+  if (!alvo) {
+    const menor = cand.filter((p) => p.nota != null).sort((a, b) => nota10(a) - nota10(b) || b.peso - a.peso)[0];
+    if (menor && nota10(sub) > nota10(menor)) alvo = menor;
+  }
+  if (!alvo) return { lista: regulares, trocada: null, sub };
+  return { lista: regulares.map((p) => (p === alvo ? { ...p, nota: nota10(sub), notaMax: 10 } : p)), trocada: alvo, sub };
+}
 /** A pessoa escolhe se as ADOs dão pontos na média (em muitas faculdades o professor só lança no fim do semestre). */
 export const usaPontosADO = () => prefs().adoPontos === true;
 export const pontosADO = (lista) => !usaPontosADO() ? 0 : lista.filter((p) => ehADO(p) && p.nota != null).reduce((s, p) => s + p.nota, 0);
@@ -666,6 +689,7 @@ export function semestre(ano, n) {
 }
 /** Média (0–10) das notas lançadas, ponderada pelo peso. null se nenhuma nota. */
 export function mediaProvas(lista) {
+  lista = aplicarSub(lista).lista;
   let s = 0, p = 0;
   for (const x of lista) if (x.nota != null && !ehADO(x)) { s += (x.nota / x.notaMax) * 10 * x.peso; p += x.peso; }
   return p ? s / p : null;

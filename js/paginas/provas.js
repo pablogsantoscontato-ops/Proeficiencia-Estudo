@@ -2,7 +2,7 @@
    Só aparece no menu para quem escolheu "Faculdade / universidade" em Configurações.
    Marcar e editar usam o mesmo formulário do Calendário (componentes/formProva.js). */
 import * as D from '../datas.js';
-import { provas, excluirProva, lancarNota, marcarFeita, nomeProva, corMateria, prefs, salvarPrefs, semestreDe, semestre, mesesSemestre, mediaProvas, pontosADO, usaPontosADO, ehADO, ehFaculdade, lerNumero } from '../armazenamento.js';
+import { provas, excluirProva, lancarNota, marcarFeita, nomeProva, corMateria, prefs, salvarPrefs, semestreDe, semestre, mesesSemestre, mediaProvas, aplicarSub, ehSub, pontosADO, usaPontosADO, ehADO, ehFaculdade, lerNumero } from '../armazenamento.js';
 import { icone } from '../icones.js';
 import { $, esc, aviso, confirmar, botaoAjuda, vazio } from '../ui.js';
 import { htmlFormProva, ligarFormProva, quandoProva, numBR, textoNota } from '../componentes/formProva.js';
@@ -15,7 +15,7 @@ let notaAberta = null; // id da avaliação com o campo "lançar nota" aberto
 /** Média que falta tirar nas avaliações sem nota para chegar à média de aprovação (escala 0–10). */
 function precisaTirar(lista, alvo) {
   let soma = 0, pesoTotal = 0, pesoFalta = 0;
-  for (const p of lista) { pesoTotal += p.peso; if (p.nota == null) pesoFalta += p.peso; else soma += (p.nota / p.notaMax) * 10 * p.peso; }
+  for (const p of aplicarSub(lista).lista) { pesoTotal += p.peso; if (p.nota == null) pesoFalta += p.peso; else soma += (p.nota / p.notaMax) * 10 * p.peso; }
   if (!pesoFalta) return null;
   return (alvo * pesoTotal - soma) / pesoFalta;
 }
@@ -102,13 +102,18 @@ export function montar(el, params = {}) {
       <button type="button" class="btn btn-fantasma btn-peq" data-fechar-nota>Cancelar</button></form>`;
   }
 
+  let trocas = { trocada: null, sub: null }; // da matéria sendo desenhada
   function linha(p) {
     const passou = p.data < D.hojeISO();
+    const sub = ehSub(p);
+    const nomeT = (x) => esc(x.titulo || x.tipo || 'prova');
+    const obsSub = sub ? (p.nota == null ? ' · troca a menor nota (ou a prova que você perdeu)' : trocas.sub === p && trocas.trocada ? ` · <b>substituiu a ${nomeT(trocas.trocada)}</b>` : trocas.sub === p ? ' · não trocou nenhuma nota (as outras já são maiores)' : '')
+      : trocas.trocada === p ? ' · <b>trocada pela substitutiva</b>' : '';
     const nota = p.nota != null
       ? `<button type="button" class="pn-nota tem" data-nota="${p.id}" title="Mudar a nota"><b>${numBR(p.nota)}</b><small>de ${numBR(p.notaMax)}</small></button>`
       : `<button type="button" class="pn-nota ${passou ? 'falta' : ''}" data-nota="${p.id}">${passou ? 'Lançar nota' : quandoProva(p.data)}</button>`;
     return `<li class="pn-item" data-pv="${p.id}">${dia(p)}
-      <span class="pn-info"><b>${esc(p.titulo || p.tipo || 'Prova')}</b><small>${p.titulo && p.tipo ? esc(p.tipo) + ' · ' : ''}${p.peso !== 1 ? 'peso ' + numBR(p.peso) + ' · ' : ''}${D.fmtData(p.data)}${p.hora ? ' às ' + p.hora : ''}</small></span>
+      <span class="pn-info"><b>${esc(p.titulo || p.tipo || 'Prova')}</b><small>${p.titulo && p.tipo ? esc(p.tipo) + ' · ' : ''}${p.peso !== 1 ? 'peso ' + numBR(p.peso) + ' · ' : ''}${D.fmtData(p.data)}${p.hora ? ' às ' + p.hora : ''}${obsSub}</small></span>
       ${nota}${acoes(p)}${campoNota(p)}</li>`;
   }
 
@@ -139,12 +144,23 @@ export function montar(el, params = {}) {
     const bonus = pontosADO(ados);
     const media = base == null ? null : Math.min(10, base + bonus);
     const meta = alvo();
-    const faltam = lista.filter((p) => p.nota == null).length;
+    trocas = aplicarSub(lista);
+    const faltam = trocas.lista.filter((p) => p.nota == null).length;
+    const subPendente = lista.some((p) => ehSub(p) && p.nota == null);
     const pilula = media == null ? '<span class="pilula">sem nota</span>'
       : `<span class="pilula ${media >= meta ? 'verde' : 'amarelo'}">média ${numBR(media, 1)}</span>`;
     let rodape;
     if (media == null) rodape = 'Ainda sem notas. Quando sair o resultado, toque em <b>Lançar nota</b>.';
-    else if (!faltam) rodape = media >= meta ? `Média final <b>${numBR(media, 1)}</b>: passou na média (${numBR(meta, 1)}).` : `Média final <b>${numBR(media, 1)}</b>: ficou abaixo da média (${numBR(meta, 1)}).`;
+    else if (!faltam) rodape = media >= meta ? `Média final <b>${numBR(media, 1)}</b>: passou na média (${numBR(meta, 1)}).`
+      : subPendente ? (() => {
+        // menor nota na Sub (0 a 10, de 0,1 em 0,1) que faz a média chegar lá
+        const sp = lista.find((p) => ehSub(p) && p.nota == null);
+        let precisa = null;
+        for (let n = 0; n <= 100; n++) { const m = mediaProvas(lista.map((p) => (p === sp ? { ...p, nota: n / 10, notaMax: 10 } : p))); if (m != null && Math.min(10, m + bonus) >= meta - 1e-9) { precisa = n / 10; break; } }
+        return precisa == null ? `Média <b>${numBR(media, 1)}</b>, abaixo de ${numBR(meta, 1)}. Nem com 10 na <b>substitutiva</b> daria para chegar lá; converse com o professor sobre exame ou recuperação.`
+          : `Média <b>${numBR(media, 1)}</b>, abaixo de ${numBR(meta, 1)}. Na <b>substitutiva</b>, tirando <b>${numBR(precisa, 1)}</b> ou mais (de 10), ela troca a sua menor nota e você fecha com ${numBR(meta, 1)}.`;
+      })()
+      : `Média final <b>${numBR(media, 1)}</b>: ficou abaixo da média (${numBR(meta, 1)}).`;
     else {
       const n = precisaTirar(lista, meta - bonus);
       rodape = n <= 0 ? `Já garantiu a média ${numBR(meta, 1)}, mesmo tirando 0 no que falta.`
