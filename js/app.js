@@ -4,7 +4,7 @@
 import { PAGINAS, lerRota, ir } from './rotas.js';
 import { icone, logo } from './icones.js';
 import { $, $$, aplicarPreferenciasVisuais, instalarOndulacao, escalonar, esc, aviso } from './ui.js';
-import { prefs, salvarPrefs, aoMudar, registros, migrarArmazenamento, iniciarArmazenamento } from './armazenamento.js';
+import { prefs, salvarPrefs, aoMudar, registros, migrarArmazenamento, iniciarArmazenamento, juntarBlocosAntigos } from './armazenamento.js';
 import { aoMudarFora } from './bd.js';
 import { iniciarLembretes } from './avisos.js';
 import { destruirTodos } from './graficos.js';
@@ -234,6 +234,9 @@ async function iniciar() {
   iniciarDemo(); // antes da conta: na demonstração a conta fica parada
   N.iniciarNuvem(); // conta (opcional): só conecta se a pessoa já entrou antes
   instalarOndulacao();
+  // Blocos do timer com mais de 30 dias: os do mesmo dia e matéria viram uma sessão só (o banco fica menor).
+  // Espera um pouco para a conta trazer o que veio de outros aparelhos antes.
+  setTimeout(() => { try { juntarBlocosAntigos(); } catch (e) { console.warn('Juntar blocos do timer', e); } }, 15000);
 
   $('#tema-pc').addEventListener('click', alternarTema);
   $('#tema-movel').addEventListener('click', alternarTema);

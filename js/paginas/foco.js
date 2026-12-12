@@ -1,7 +1,7 @@
 /* Timer de foco (estilo Pomodoro) — a sessão concluída vira registro de estudo automaticamente. */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
-import { materias, configFoco, salvarConfigFoco, corMateria, registros, excluirRegistro, registroPorId } from '../armazenamento.js';
+import { materias, configFoco, salvarConfigFoco, corMateria, registros, excluirRegistro, registroPorId, blocosTimer, ehDoTimer, DIAS_BLOCOS_TIMER } from '../armazenamento.js';
 import * as T from '../timer.js';
 import { icone } from '../icones.js';
 import { $, $$, esc, aviso, botaoAjuda, confirmar } from '../ui.js';
@@ -66,6 +66,20 @@ export function montar(el, params) {
       </div>
       <div class="alternar" id="linha-notif" ${'Notification' in window ? '' : 'hidden'}><div><b>Aviso do navegador</b><small>Notifica quando a aba estiver em segundo plano</small></div><button type="button" class="btn btn-sec btn-peq" id="c-notif">Permitir</button></div>
     </article>
+  </section>
+
+  <section class="card entra timer-dias" aria-labelledby="td-tit">
+    <div class="card-cab"><h2 id="td-tit">${icone('calendario')} Sessões do timer por dia</h2></div>
+    <p class="aviso-info-txt td-aviso" role="note">${icone('alerta')}<span><b>Atenção:</b> cada bloco do timer fica guardado separado por <b>${DIAS_BLOCOS_TIMER} dias</b>. Depois disso, para economizar espaço, os blocos do mesmo dia e da mesma matéria são <b>juntados em uma sessão só</b> (ex.: 6 blocos de 25 min viram 1 sessão de 2h30). O tempo estudado não se perde: continua nas estatísticas, no calendário e na sua sequência. Blocos em que você escreveu uma anotação ficam como estão.</span></p>
+    <div class="td-escolha">
+      <button type="button" class="btn-icone" id="td-ant" aria-label="Dia anterior" title="Dia anterior">${icone('esq')}</button>
+      <div class="campo td-campo"><label for="td-dia" class="sr">Escolha o dia</label><input type="date" id="td-dia"></div>
+      <button type="button" class="btn-icone" id="td-prox" aria-label="Próximo dia" title="Próximo dia">${icone('dir')}</button>
+      <button type="button" class="btn btn-sec btn-peq" id="td-hoje">Hoje</button>
+    </div>
+    <div id="td-resumo" aria-live="polite"></div>
+    <p class="hoje-tit td-tit-lista">Últimos dias com timer</p>
+    <ul class="td-lista" id="td-lista"></ul>
   </section>`;
 
   const f = (id) => $('#' + id, el);
@@ -75,7 +89,7 @@ export function montar(el, params) {
     const r = registroPorId(b.dataset.excluir); if (!r) return;
     const ok = await confirmar({ titulo: 'Excluir sessão?', texto: `${D.fmtDur(r.minutos)} de ${r.materia} hoje serão removidos.`, ok: 'Excluir', perigo: true });
     if (!ok) return;
-    excluirRegistro(r.id); aviso('Sessão excluída.'); renderHoje();
+    excluirRegistro(r.id); aviso('Sessão excluída.'); renderHoje(); renderDias();
   });
 
   function render(e, evento) {
@@ -88,7 +102,7 @@ export function montar(el, params) {
     f('b-play').classList.toggle('rodando', e.rodando);
     f('ciclo').innerHTML = `Bloco <b>#${e.ciclo}</b> de ${e.config.ciclos} · ${e.feitosHoje} ${e.feitosHoje === 1 ? 'bloco concluído' : 'blocos concluídos'} hoje`;
     $$('#foco-mats [data-mat]', el).forEach((b) => b.setAttribute('aria-pressed', b.dataset.mat === e.materia));
-    if (evento !== 'tick') renderHoje();
+    if (evento !== 'tick') { renderHoje(); renderDias(); }
     if (evento === 'fim' || evento === 'pulou') {
       const r = T.ultimoResultado;
       if (evento === 'fim' && e.modo !== 'foco' && r && r.reg && r.reg.ok) aviso(`Bloco concluído! ${D.fmtDur(r.minutos)} de ${r.reg.registro.materia} registrados. Hora da pausa.`);
@@ -100,7 +114,7 @@ export function montar(el, params) {
     const d = C.porDia().get(hoje);
     const meta = C.metaDia();
     const total = d ? d.total : 0;
-    const doTimer = registros().filter((r) => r.data === hoje && /pelo timer/.test(r.obs)).length;
+    const doTimer = registros().filter((r) => r.data === hoje).reduce((n, r) => n + blocosTimer(r), 0);
     f('foco-hoje').innerHTML = `<div class="resumo-grade"><div><small>Estudado hoje</small><b>${D.fmtDur(total)}</b></div><div><small>Meta do dia</small><b>${total >= meta ? 'batida ✓' : 'faltam ' + D.fmtDur(meta - total)}</b></div></div>
       ${d ? `<div class="mat-chips">${[...d.materias.entries()].map(([n, m]) => `<span class="mat-chip"><i class="ponto" style="background:${corMateria(n)}"></i>${esc(n)} <b>${D.fmtDur(m, true)}</b></span>`).join('')}</div>` : ''}
       <p class="mini">${doTimer ? `${doTimer} ${doTimer === 1 ? 'sessão veio' : 'sessões vieram'} do timer hoje.` : 'Dica: comece com um bloco de 25 minutos sem celular por perto.'}</p>
@@ -112,12 +126,64 @@ export function montar(el, params) {
     return `<div class="hoje-sessoes">
       <p class="hoje-tit">Sessões de hoje</p>
       ${l.length ? `<ul>${l.map((r) => `<li data-id="${r.id}"><i class="ponto" style="background:${corMateria(r.materia)}"></i>
-        <span class="hs-txt"><b>${esc(r.materia)}</b> · ${D.fmtDur(r.minutos, true)}${r.inicio ? ` <small>às ${r.inicio}</small>` : ''}${/pelo timer/.test(r.obs) ? ' <small class="hs-timer">timer</small>' : ''}</span>
+        <span class="hs-txt"><b>${esc(r.materia)}</b> · ${D.fmtDur(r.minutos, true)}${r.inicio ? ` <small>às ${r.inicio}</small>` : ''}${ehDoTimer(r) ? ` <small class="hs-timer">${blocosTimer(r) > 1 ? blocosTimer(r) + ' blocos do timer' : 'timer'}</small>` : ''}</span>
         <a class="btn-icone" href="#registrar?id=${r.id}" aria-label="Editar sessão de ${esc(r.materia)}" title="Editar">${icone('editar')}</a>
         <button type="button" class="btn-icone perigo" data-excluir="${r.id}" aria-label="Excluir sessão de ${esc(r.materia)}" title="Excluir">${icone('lixo')}</button></li>`).join('')}</ul>` : '<p class="mini">Nenhuma sessão hoje ainda.</p>'}
       <p class="mini hoje-ajuda">Esqueceu de ligar ou de parar o timer? Corrija o tempo no lápis ou <a href="#registrar?novo=1">registre à mão</a>.</p>
     </div>`;
   }
+
+  /* ---------- Sessões do timer por dia ---------- */
+  let diaEscolhido = D.hojeISO();
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  /** Resumo de um dia: blocos do timer, tempo total e cada matéria (ex.: "Inglês · 6 × 25 min"). */
+  function resumoDia(iso) {
+    const doDia = registros().filter((r) => r.data === iso && ehDoTimer(r));
+    const blocos = doDia.reduce((n, r) => n + blocosTimer(r), 0);
+    const minutos = doDia.reduce((n, r) => n + r.minutos, 0);
+    const porMat = new Map();
+    for (const r of doDia) {
+      const m = porMat.get(r.materia) || { blocos: 0, minutos: 0, tamanhos: new Map(), juntado: false };
+      m.blocos += blocosTimer(r); m.minutos += r.minutos;
+      if (blocosTimer(r) > 1) m.juntado = true; else m.tamanhos.set(r.minutos, (m.tamanhos.get(r.minutos) || 0) + 1);
+      porMat.set(r.materia, m);
+    }
+    return { blocos, minutos, porMat };
+  }
+  function detalheMat(m) {
+    if (!m.juntado && m.tamanhos.size === 1) { const [[min, n]] = [...m.tamanhos]; return `${n} × ${D.fmtDur(min, true)}`; }
+    return `${plural(m.blocos, 'sessão', 'sessões')} · ${D.fmtDur(m.minutos, true)}${m.juntado ? ' <small class="hs-timer">juntadas</small>' : ''}`;
+  }
+  function renderDias() {
+    const hoje = D.hojeISO();
+    if (diaEscolhido > hoje) diaEscolhido = hoje;
+    f('td-dia').value = diaEscolhido; f('td-dia').max = hoje;
+    f('td-prox').disabled = diaEscolhido >= hoje;
+    const r = resumoDia(diaEscolhido);
+    const nomeDia = diaEscolhido === hoje ? 'Hoje' : diaEscolhido === D.somarDias(hoje, -1) ? 'Ontem' : `${D.DIAS_CURTOS[D.diaSemana(diaEscolhido)]}, ${D.fmtData(diaEscolhido)}`;
+    f('td-resumo').innerHTML = r.blocos
+      ? `<div class="resumo-grade"><div><small>${esc(nomeDia)}</small><b>${plural(r.blocos, 'sessão', 'sessões')}</b></div><div><small>Tempo no timer</small><b>${D.fmtDur(r.minutos)}</b></div></div>
+        <ul class="td-mats">${[...r.porMat.entries()].map(([n, m]) => `<li><i class="ponto" style="background:${corMateria(n)}"></i><b>${esc(n)}</b><span>${detalheMat(m)}</span></li>`).join('')}</ul>`
+      : `<p class="mini">${esc(nomeDia)}: nenhuma sessão do timer.</p>`;
+    // últimos dias (até 30 dias atrás) que têm sessões do timer
+    const desde = D.somarDias(hoje, -DIAS_BLOCOS_TIMER);
+    const dias = new Map();
+    for (const x of registros()) {
+      if (x.data < desde || !ehDoTimer(x)) continue;
+      const d = dias.get(x.data) || { blocos: 0, minutos: 0 };
+      d.blocos += blocosTimer(x); d.minutos += x.minutos; dias.set(x.data, d);
+    }
+    const lista = [...dias.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+    f('td-lista').innerHTML = lista.length
+      ? lista.map(([iso, d]) => `<li><button type="button" data-dia="${iso}" aria-pressed="${iso === diaEscolhido}"><span>${iso === hoje ? 'Hoje' : `${D.DIAS_CURTOS[D.diaSemana(iso)]}, ${D.fmtDataCurta(iso)}`}</span><span>${plural(d.blocos, 'sessão', 'sessões')} · <b>${D.fmtDur(d.minutos, true)}</b></span></button></li>`).join('')
+      : '<li class="mini">Nenhuma sessão do timer nos últimos 30 dias.</li>';
+  }
+  const irPara = (iso) => { if (iso && D.dataValida(iso)) { diaEscolhido = iso; renderDias(); } };
+  f('td-dia').addEventListener('change', () => irPara(f('td-dia').value));
+  f('td-ant').addEventListener('click', () => irPara(D.somarDias(diaEscolhido, -1)));
+  f('td-prox').addEventListener('click', () => irPara(D.somarDias(diaEscolhido, 1)));
+  f('td-hoje').addEventListener('click', () => irPara(D.hojeISO()));
+  f('td-lista').addEventListener('click', (e) => { const b = e.target.closest('[data-dia]'); if (b) irPara(b.dataset.dia); });
 
   desassinar = T.assinar(render);
   const sair = new MutationObserver(() => { if (!el.isConnected || !el.contains(palco)) { desassinar && desassinar(); desassinar = null; sair.disconnect(); } });

@@ -739,3 +739,65 @@ export function apagarTudo() {
 }
 
 export { lerData, lerHora };
+
+/* ---------- Blocos do timer: limpeza automática ---------- */
+/** Dias que cada bloco do timer fica guardado separado. Depois disso, os blocos do mesmo dia e matéria viram uma sessão só. */
+export const DIAS_BLOCOS_TIMER = 30;
+const RE_BLOCO = /^Bloco de foco \((\d+) min\) pelo timer\.$/;
+const RE_JUNTADOS = /^(\d+) blocos? de foco pelo timer \(juntados depois de \d+ dias\)\.$/;
+/** Quantos blocos do timer uma sessão representa (0 = não veio do timer). */
+export function blocosTimer(r) {
+  const o = (r && r.obs || '').trim();
+  if (RE_BLOCO.test(o)) return 1;
+  const m = o.match(RE_JUNTADOS);
+  if (m) return +m[1];
+  return /pelo timer/.test(o) ? 1 : 0;
+}
+export const ehDoTimer = (r) => blocosTimer(r) > 0;
+const obsJuntados = (n) => `${n} ${n === 1 ? 'bloco' : 'blocos'} de foco pelo timer (juntados depois de ${DIAS_BLOCOS_TIMER} dias).`;
+/** Id fixo da sessão juntada (o mesmo em todos os aparelhos, para não repetir na conta). */
+const idJuntados = (data, materia, parte) => ('tj' + data.replace(/-/g, '') + impressaoTexto(chaveMateria(materia)).replace(/\./g, '_') + (parte ? '_' + parte : '')).slice(0, 40);
+/**
+ * Blocos do timer com mais de DIAS_BLOCOS_TIMER dias e sem anotação própria: os do mesmo dia e matéria
+ * viram uma sessão só (ex.: 6 blocos de 25 min → 1 sessão de 2h30). O tempo estudado não muda; o banco fica menor.
+ * Retorna quantos blocos foram juntados.
+ */
+export function juntarBlocosAntigos(hoje = hojeISO()) {
+  if (demo) return 0;
+  const limite = somarDias(hoje, -DIAS_BLOCOS_TIMER);
+  const atual = registros();
+  const grupos = new Map();
+  for (const r of atual) {
+    if (r.data >= limite || r.demo || r.foco || r.obsLonga) continue;
+    const o = (r.obs || '').trim();
+    if (!RE_BLOCO.test(o) && !RE_JUNTADOS.test(o)) continue;
+    const k = r.data + '|' + chaveMateria(r.materia);
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(r);
+  }
+  const tirar = new Set(), novos = [];
+  let juntados = 0;
+  for (const g of grupos.values()) {
+    if (g.length < 2 && !(g.length === 1 && RE_BLOCO.test(g[0].obs.trim()))) continue; // já juntado
+    g.sort(ordenar);
+    const blocos = g.reduce((s, r) => s + blocosTimer(r), 0);
+    let minutos = g.reduce((s, r) => s + r.minutos, 0);
+    const inicio = g.find((r) => r.inicio)?.inicio || null;
+    const { data, materia } = g[0];
+    g.forEach((r) => tirar.add(r.id));
+    // uma sessão tem no máximo 16 h: divide se precisar (quase nunca acontece)
+    const partes = Math.ceil(minutos / MAX_SESSAO_MIN);
+    for (let p = 0; p < partes; p++) {
+      const min = Math.min(MAX_SESSAO_MIN, minutos); minutos -= min;
+      const n = p === partes - 1 ? blocos - Math.floor(blocos / partes) * (partes - 1) : Math.floor(blocos / partes);
+      novos.push({ id: idJuntados(data, materia, p), data, materia, minutos: min, inicio: p ? null : inicio, foco: null, obs: obsJuntados(Math.max(1, n)), criadoEm: g[0].criadoEm });
+    }
+    juntados += g.length;
+  }
+  if (!tirar.size) return 0;
+  // a sessão juntada pode ter o mesmo id de uma das antigas: ela fica (com o valor novo)
+  const novosIds = new Set(novos.map((r) => r.id));
+  const lista = atual.filter((r) => !tirar.has(r.id) && !novosIds.has(r.id));
+  for (const r of novos) { const v = validarRegistro(r, { manterId: true }); if (v.ok) lista.push(v.registro); }
+  return salvarRegistros(lista) ? juntados : 0;
+}
