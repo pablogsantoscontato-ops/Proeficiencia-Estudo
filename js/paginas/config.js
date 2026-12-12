@@ -7,36 +7,7 @@ import { formMetasHTML, ligarFormMetas } from './metas.js';
 import * as N from '../nuvem.js';
 import { baixarPlanilha } from '../planilha.js';
 import * as AV from '../avisos.js';
-
-const OBS_DEMO = {
-  'Inglês': ['Revisei o present perfect e fiz 20 exercícios.', 'Listening com podcast e anotações de vocabulário.', 'Leitura de um artigo e resumo em inglês.'],
-  'Tecnologia': ['Estudei funções e arrays em JavaScript.', 'Fiz um mini projeto com HTML e CSS.', 'Assisti aula sobre Git e pratiquei commits.'],
-  'Matemática': ['Lista de exercícios de porcentagem.', 'Revisão de equações do 2º grau.', 'Funções afins: teoria e 15 questões.'],
-};
-
-/** Gera sessões fictícias claramente marcadas como demonstração (determinístico). */
-export function gerarDemo(dias) {
-  const hoje = D.hojeISO();
-  const mats = Object.keys(OBS_DEMO);
-  const lista = [];
-  let semente = 42;
-  const rnd = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; };
-  for (let i = dias; i >= 1; i--) {
-    const data = D.somarDias(hoje, -i);
-    const fds = [0, 6].includes(D.diaSemana(data));
-    if (rnd() < (fds ? 0.45 : 0.15)) continue; // alguns dias sem estudo
-    const n = 1 + Math.floor(rnd() * (fds ? 2 : 3));
-    let hora = 8 * 60 + Math.floor(rnd() * 11) * 60;
-    for (let k = 0; k < n; k++) {
-      const materia = mats[Math.floor(rnd() * mats.length)];
-      const minutos = [25, 30, 40, 45, 50, 60, 75, 90][Math.floor(rnd() * 8)];
-      const obsL = OBS_DEMO[materia];
-      lista.push({ data, materia, minutos, inicio: D.paraHora(Math.min(hora, 23 * 60)), foco: 2 + Math.floor(rnd() * 4), obs: dias <= 400 && rnd() < 0.6 ? obsL[Math.floor(rnd() * obsL.length)] : '', demo: true });
-      hora += minutos + 15 + Math.floor(rnd() * 90);
-    }
-  }
-  return lista;
-}
+import * as DM from '../demo.js';
 
 const NIVEIS_VOLUME = [['25', 'Baixo'], ['50', 'Médio (padrão)'], ['85', 'Alto'], ['pers', 'Personalizar']];
 const nivelVolume = (v) => (['25', '50', '85'].includes(String(v)) ? String(v) : 'pers');
@@ -121,18 +92,22 @@ export function montar(el) {
       <div class="botoes-col">
         <a class="btn btn-sec" href="#registrar">${icone('editar')} Gerenciar sessões (editar e excluir)</a>
         <button class="btn btn-sec" id="exportar-csv">${icone('estatisticas')} Baixar planilha dos estudos (Excel)</button>
-        ${A.temDemonstracao()
-          ? `<button class="btn btn-sec" id="demo-rem">${icone('lixo')} Remover dados de demonstração</button>`
-          : `<p class="mini">Quer ver o site cheio antes de começar? Carregue dados de exemplo (marcados como demonstração e fáceis de remover depois).</p>
-             <div class="linha-btn"><button class="btn btn-sec btn-peq" data-demo="60">${icone('brilho')} 60 dias</button><button class="btn btn-sec btn-peq" data-demo="365">1 ano</button><button class="btn btn-fantasma btn-peq" data-demo="10950">30 anos (teste)</button></div>`}
+        ${A.temDemonstracao() ? `<button class="btn btn-sec" id="demo-rem">${icone('lixo')} Remover sessões de demonstração antigas</button>` : ''}
       </div>
     </section>
 
-    <section class="card entra zona-perigo">
+    <section class="card entra" id="c-demo">
+      <div class="card-cab"><h2>${icone('brilho')} Demonstração</h2>${A.emDemo() ? '<span class="pilula">Ligada</span>' : ''}</div>
+      <p class="mini">Veja como o site fica cheio de estudos, sem digitar nada. As sessões são de exemplo, ficam <b>só nesta aba</b> e <b>não vão para a sua conta</b>. Suas sessões de verdade continuam guardadas e voltam quando você sair.</p>
+      <div class="demo-ops">${DM.OPCOES_DEMO.map(([n], i) => { const at = A.emDemo() && A.infoDemo().i === i; return `<button type="button" class="btn ${at ? 'btn-primario' : 'btn-sec'} btn-peq" data-demo="${i}" aria-pressed="${at}">${n}</button>`; }).join('')}</div>
+      ${A.emDemo() ? `<button type="button" class="btn btn-perigo demo-sair" id="demo-sair">${icone('sair')} Sair da demonstração</button>` : ''}
+    </section>
+
+${A.emDemo() ? '<section class="card entra"><p class="mini">A limpeza dos dados fica escondida durante a demonstração, para você não apagar suas sessões de verdade sem querer.</p></section>' : `    <section class="card entra zona-perigo">
       <div class="card-cab"><h2>${icone('alerta')} Limpeza dos dados</h2></div>
       <p class="mini">${conta.usuario ? 'Apaga todas as sessões, matérias, metas, provas e preferências <b>da sua conta</b> (em todos os aparelhos). A conta continua existindo.' : 'Apaga todas as sessões, matérias, metas, provas e preferências deste aparelho.'} Não pode ser desfeito.</p>
       <button class="btn btn-perigo" id="apagar">${icone('lixo')} Apagar todos os dados</button>
-    </section>
+    </section>`}
 
   </div>`;
 
@@ -201,12 +176,12 @@ export function montar(el) {
     b.disabled = true; b.textContent = 'Gerando…';
     setTimeout(() => {
       const t0 = performance.now();
-      const n = A.adicionarVarios(gerarDemo(+b.dataset.demo));
-      if (n < 0) { aviso('O navegador não tem espaço para tantos dados de demonstração.', 'erro'); render(); return; }
-      aviso(`${pl(n, 'sessão', 'sessões')} de demonstração ${n === 1 ? 'carregada' : 'carregadas'} em ${Math.round(performance.now() - t0)} ms.`);
-      render();
+      const n = DM.entrar(+b.dataset.demo);
+      aviso(`Demonstração aberta: ${pl(n, 'sessão', 'sessões')} de exemplo em ${Math.round(performance.now() - t0)} ms. Suas sessões continuam guardadas.`);
+      location.hash = '#dashboard';
     }, 30);
   }));
+  $('#demo-sair', el)?.addEventListener('click', () => { DM.sair(); aviso('Pronto, voltaram as suas sessões.'); render(); });
   $('#demo-rem', el)?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: 'Remover demonstração?', texto: 'Apenas as sessões marcadas como demonstração serão apagadas.', ok: 'Remover', perigo: true }))) return;
     const n = A.removerDemonstracao(); aviso(`${pl(n, 'sessão', 'sessões')} de demonstração ${n === 1 ? 'removida' : 'removidas'}.`); render();
@@ -223,7 +198,7 @@ export function montar(el) {
     aviso(+b.dataset.v ? `O site vai lembrar a cada ${b.dataset.v} dias.` : 'O site não vai mais lembrar de criar conta.');
   });
 
-  $('#apagar', el).addEventListener('click', async () => {
+  $('#apagar', el)?.addEventListener('click', async () => {
     if (!(await confirmar({ titulo: 'Apagar todos os dados?', texto: conta.usuario ? 'Todas as sessões, matérias, metas, provas e preferências serão apagadas da sua conta, em todos os aparelhos. Essa ação não pode ser desfeita.' : 'Todas as sessões, matérias, metas, provas e preferências serão apagadas deste aparelho. Essa ação não pode ser desfeita.', ok: 'Apagar tudo', perigo: true }))) return;
     if (!(await confirmar({ titulo: 'Tem certeza?', texto: 'Última confirmação: os dados serão apagados permanentemente.', ok: 'Sim, apagar', perigo: true }))) return;
     if (conta.usuario) {

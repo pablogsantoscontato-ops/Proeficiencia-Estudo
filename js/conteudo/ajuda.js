@@ -167,8 +167,8 @@ export const AJUDA = [
     link: ['#conta', 'Entrar ou criar conta'] },
   { id: 'apagar', cat: 'dados', t: 'Como apagar os dados', intro: 'Você pode remover tudo a qualquer momento.',
     passos: ['Configurações → Limpeza dos dados → "Apagar todos os dados". Se você entrou numa conta, os estudos são apagados da conta (em todos os aparelhos).', 'O site pede duas confirmações.', 'Para apagar também a conta: Minha conta → "Excluir minha conta".'] },
-  { id: 'demo', cat: 'dados', t: 'Dados de demonstração', intro: 'Para conhecer o site cheio de dados antes de começar.',
-    passos: ['Em Configurações → Registros, escolha 60 dias, 1 ano ou 30 anos (teste de desempenho).', 'As sessões ficam marcadas como "demo".', 'Remova tudo com "Remover dados de demonstração" — suas sessões reais continuam.'] },
+  { id: 'demo', cat: 'dados', t: 'Modo demonstração', intro: 'Para conhecer o site cheio de dados antes de começar, sem mexer nos seus.',
+    passos: ['Em Configurações → Demonstração, escolha quanto tempo de exemplo quer ver (de 1 mês a 30 anos).', 'As sessões de exemplo ficam só nesta aba: não são guardadas no aparelho nem enviadas para a sua conta.', 'Para voltar às suas sessões, toque em "Sair da demonstração" (na faixa do topo ou em Configurações).'] },
 
   /* ---------- Problemas ---------- */
   { id: 'sumiram', cat: 'problemas', t: 'Meus dados sumiram', intro: 'Quem tem conta não perde nada: é só entrar de novo.',

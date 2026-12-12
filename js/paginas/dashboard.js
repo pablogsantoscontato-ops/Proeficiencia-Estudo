@@ -78,7 +78,7 @@ export function montar(el) {
       ${botaoAjuda('dashboard')}
     </div>
   </section>
-  ${temDemonstracao() ? `<div class="faixa-demo entra">${icone('sobre')} Você está vendo <b>dados de demonstração</b>. <a href="#config">Remover em Configurações</a></div>` : ''}
+  ${temDemonstracao() ? `<div class="faixa-demo entra">${icone('sobre')} Há <b>sessões de demonstração antigas</b> misturadas com as suas. <a href="#config">Remover em Configurações</a></div>` : ''}
   ${faixaProvas()}
   ${faixaArmazenamento()}
   <div id="rapido-slot"></div>

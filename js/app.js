@@ -12,6 +12,7 @@ import { iniciarMascote, atualizarMascote } from './mascote.js';
 import { deveMostrarBoasVindas, abrirBoasVindas } from './boasVindas.js';
 import * as T from './timer.js';
 import * as N from './nuvem.js';
+import { iniciarDemo } from './demo.js';
 import { confirmar } from './ui.js';
 
 let paginaAtual = null;
@@ -230,6 +231,7 @@ async function iniciar() {
     botaoConta(); rodapeSidebar();
     if (N.logado() !== logadoMenu) { logadoMenu = N.logado(); montarNavegacao(); marcarMenu(paginaAtual); } // "Meu perfil" só aparece com conta
   });
+  iniciarDemo(); // antes da conta: na demonstração a conta fica parada
   N.iniciarNuvem(); // conta (opcional): só conecta se a pessoa já entrou antes
   instalarOndulacao();
 

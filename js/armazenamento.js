@@ -148,6 +148,7 @@ export function removerSemEnviar(ids) {
 export const chaveSessao = (r) => `${assinatura(r)}|${r.foco || ''}|${chaveObs(r)}`;
 /** Ao sair da conta: os estudos saem deste aparelho (continuam na conta). Tema e tamanho do texto ficam. */
 export function limparAparelho() {
+  if (demo) sairDemo();
   const p = prefs();
   const visuais = { tema: p.tema, texto: p.texto, animacoes: p.animacoes, boasVindas: true, lembreteConta: p.lembreteConta, contaLembradaEm: new Date().toISOString() };
   try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIXO)).forEach((k) => localStorage.removeItem(k)); } catch { /* ignora */ }
@@ -214,7 +215,32 @@ export const chaveMateria = (t) => nomeMateria(t).normalize('NFD').replace(/[̀-
 
 /* ---------- Registros (sessões de estudo) ---------- */
 const ordenar = (a, b) => a.data.localeCompare(b.data) || (a.inicio || '').localeCompare(b.inicio || '') || a.id.localeCompare(b.id);
+/* ---------- Modo demonstração ----------
+   As sessões de exemplo ficam só na memória desta aba: não são gravadas no aparelho nem enviadas para a conta.
+   As sessões de verdade ficam guardadas, intactas, e voltam ao sair da demonstração. */
+let demo = null, cacheReal = null;
+export const emDemo = () => !!demo;
+export const infoDemo = () => demo;
+export function entrarDemo(lista, info) {
+  if (!demo) cacheReal = BD.aberto() ? cacheRegistros : null;
+  const l = []; const vistos = new Set();
+  for (const r of lista) { const v = validarRegistro(r, { manterId: false }); if (v.ok && !vistos.has(v.registro.id)) { vistos.add(v.registro.id); l.push(v.registro); } }
+  l.sort(ordenar);
+  demo = { ...info, sessoes: l.length }; cacheRegistros = l;
+  try { sessionStorage.setItem(PREFIXO + 'demo', JSON.stringify(info)); } catch { /* ignora */ }
+  notificar('registros'); window.dispatchEvent(new CustomEvent('proficiency:demo'));
+  return l.length;
+}
+export function sairDemo() {
+  if (!demo) return;
+  demo = null; cacheRegistros = cacheReal; cacheReal = null; // sem banco: relê do aparelho
+  try { sessionStorage.removeItem(PREFIXO + 'demo'); } catch { /* ignora */ }
+  notificar('registros'); window.dispatchEvent(new CustomEvent('proficiency:demo'));
+}
+export function demoSalva() { try { return JSON.parse(sessionStorage.getItem(PREFIXO + 'demo') || 'null'); } catch { return null; } }
+
 export function registros() {
+  if (demo) return cacheRegistros || (cacheRegistros = []);
   if (BD.aberto()) return cacheRegistros || (cacheRegistros = []);
   if (!cacheRegistros) {
     const lista = ler(CH.registros, []);
@@ -264,6 +290,7 @@ function salvarRegistros(lista, { limpar = false } = {}) {
   const ids = new Set();
   lista.forEach((r) => { while (ids.has(r.id)) r.id = novoId(); ids.add(r.id); });
   lista.sort(ordenar);
+  if (demo) { cacheRegistros = lista; notificar('registros'); return true; } // demonstração: só na memória
   if (BD.aberto()) {
     const antes = new Map((limpar ? [] : cacheRegistros || []).map((r) => [r.id, r]));
     const notas = []; separarNotas(lista, notas);
@@ -432,12 +459,14 @@ export function excluirVarios(ids) {
   return salvarRegistros(lista) === false ? -1 : n;
 }
 export function removerDemonstracao() {
+  if (demo) return 0;
   const lista = registros().filter((r) => !r.demo);
   const n = registros().length - lista.length;
   salvarRegistros(lista);
   return n;
 }
-export const temDemonstracao = () => registros().some((r) => r.demo);
+/** Sessões antigas de demonstração que ficaram misturadas com as reais (versões anteriores do site). */
+export const temDemonstracao = () => !demo && registros().some((r) => r.demo);
 
 export function adicionarVarios(lista) {
   const atuais = registros().slice();
@@ -480,6 +509,7 @@ export function salvarMaterias(lista) {
 }
 export function acharMateria(nome) { const k = chaveMateria(nome); return materias().find((m) => chaveMateria(m.nome) === k) || null; }
 export function garantirMateria(nome, silencioso) {
+  if (demo) return; // matérias da demonstração não entram na sua lista
   const n = nomeMateria(nome);
   if (!n || acharMateria(n)) return;
   const l = materias();
@@ -675,6 +705,7 @@ function cacheMaterias() { /* matérias são lidas direto do armazenamento */ }
 
 /** Apaga todos os estudos e ajustes (neste aparelho; quem tem conta apaga na conta também — ver js/nuvem.js). */
 export function apagarTudo() {
+  if (demo) sairDemo();
   emSilencio(() => {
     Object.values(CH).forEach((c) => removerBruto(c));
     removerBruto('registros-antigos');

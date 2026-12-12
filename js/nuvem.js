@@ -29,6 +29,8 @@ const estado = { perfil: lerJ('ps-nuvem:perfil', null), usuario: null, status: '
 const assinantes = new Set();
 export const getEstadoNuvem = () => estado;
 export const logado = () => !!estado.usuario;
+/* saiu da demonstração: confere a conta de novo (o que mudou em outros aparelhos nesse meio tempo) */
+window.addEventListener('proficiency:demo', () => { if (!A.emDemo() && estado.usuario) sincronizar(); });
 export function assinarNuvem(fn) { assinantes.add(fn); return () => assinantes.delete(fn); }
 const mesmo = (a, b) => a === b || (a && b && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
 function mudar(parcial) {
@@ -204,7 +206,7 @@ function aoGravarLocal(info) {
 /** Envia o que está pendente. Se cair a internet, tenta de novo sozinho (3 s, 10 s, 30 s…). */
 async function enviarAgora() {
   clearTimeout(tEnviar); clearTimeout(tTentar);
-  if (!estado.usuario || !contarPend()) return;
+  if (!estado.usuario || !contarPend() || A.emDemo()) return; // na demonstração a conta fica parada
   if (sincronizando) { await sincronizando; if (!contarPend()) return; }
   mudar({ status: 'salvando' });
   try {
@@ -228,6 +230,7 @@ function aoSair() { if (estado.usuario && contarPend()) enviarAgora(); }
 
 /* ---------- Ao entrar ---------- */
 async function entrou(usuario) {
+  if (A.emDemo()) A.sairDemo(); // entrou na conta: sai da demonstração
   mudar({ usuario, erro: '' });
   if (usuario.user_metadata?.nome && !A.prefs().nome) A.salvarPrefs({ nome: String(usuario.user_metadata.nome).slice(0, 40) });
   const dono = lerJ(K.dono, '');
@@ -248,7 +251,7 @@ async function entrou(usuario) {
 /* ---------- Sincronizar ---------- */
 let sincronizando = null;
 export function sincronizar(opcoes = {}) {
-  if (!estado.usuario) return Promise.resolve();
+  if (!estado.usuario || A.emDemo()) return Promise.resolve(); // na demonstração a conta fica parada
   if (sincronizando) return sincronizando;
   sincronizando = (async () => {
     try {
@@ -261,6 +264,7 @@ export function sincronizar(opcoes = {}) {
       gravarJ(K.ultima, agora);
       mudar({ status: 'salvo', ultima: agora, erro: '', progresso: null });
     } catch (e) {
+      if (e?.demo) { mudar({ status: 'salvo', progresso: null }); return; } // entrou na demonstração no meio: retoma ao sair
       console.warn('Sincronização', e);
       const semRede = !navigator.onLine || /failed to fetch|network|load failed|fetch/i.test(String(e?.message || e));
       mudar({ status: semRede ? 'offline' : 'erro', erro: traduzirErro(e), progresso: null });
@@ -273,6 +277,8 @@ export function sincronizar(opcoes = {}) {
 }
 export const salvarAgora = () => sincronizar();
 
+/** Entrou na demonstração durante a conferência: para sem tocar nas suas sessões (volta a conferir ao sair). */
+const paraSeDemo = () => { if (A.emDemo()) throw Object.assign(new Error('demonstração'), { demo: true }); };
 const falhou = (r) => { if (r.error) throw r.error; return r.data; };
 
 /** Traz da conta o que mudou desde a última vez. */
@@ -292,6 +298,7 @@ async function puxar({ primeiraVez = false } = {}) {
     recebidos[a.chave] = a.valor;
   }
   if (Object.keys(recebidos).length) {
+    paraSeDemo();
     const juntou = A.aplicarAjustesDaConta(recebidos, { juntar: primeiraVez });
     // Na primeira vez, o que veio da conta vale; listas (matérias, provas) são somadas e reenviadas.
     for (const k of Object.keys(recebidos)) { if (juntou.includes(k)) pend.a[k] = ++versao; else delete pend.a[k]; }
@@ -325,6 +332,7 @@ async function puxar({ primeiraVez = false } = {}) {
       for (const v of vivas) delete pend.s[v.id];
       for (const id of apagadas) delete pend.s[id];
     }
+    paraSeDemo();
     A.aplicarSessoesDaConta(vivas, apagadas);
     lidas += linhas.length;
     const u = linhas[linhas.length - 1];
@@ -346,7 +354,7 @@ async function puxar({ primeiraVez = false } = {}) {
 /** Envia para a conta o que foi mudado neste aparelho. */
 let empurrando = null;
 async function empurrar() {
-  if (!estado.usuario) return;
+  if (!estado.usuario || A.emDemo()) return; // demonstração: nada vai para a conta
   if (empurrando) return empurrando;
   empurrando = (async () => {
     const c = await obterCliente();
