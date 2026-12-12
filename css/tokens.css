@@ -1,7 +1,8 @@
 /* ==========================================================
    Design tokens — Proficiency Study
-   Identidade premium de foco: vermelho carmim como marca, acento dourado,
-   neutros quentes e superfícies planas.
+   "Mesa de estudo": neutros grafite e papel branco, carmim só para
+   ação e progresso. Inter na interface, Schibsted Grotesk em títulos
+   e números grandes.
    Os nomes --roxo/--roxo-2 foram mantidos por compatibilidade:
    --roxo = cor de marca para fundos, --roxo-2 = marca para texto/ícones.
    ========================================================== */
@@ -10,46 +11,52 @@
   src: url("../vendor/fonts/inter-latin-wght.woff2") format("woff2");
   font-weight: 100 900; font-style: normal; font-display: swap;
 }
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../vendor/fonts/schibsted-grotesk-latin-wght.woff2") format("woff2");
+  font-weight: 400 900; font-style: normal; font-display: swap;
+}
 
 :root {
   /* Marca (tema escuro — padrão) */
-  --roxo: #E5484D;
-  --roxo-2: #FF8F92;
+  --roxo: #CF353D;
+  --roxo-2: #FF8A8F;
   --azul: #F08C6A;
-  --ciano: #F2B544;
-  --acento: #F2B544;
+  --ciano: #E8B04B;
+  --acento: #E8B04B;
   --sobre-marca: #FFFFFF;
   --grad: var(--roxo);
-  --grad-suave: rgba(229, 72, 77, .14);
-  --marca-10: rgba(229, 72, 77, .10);
-  --marca-20: rgba(229, 72, 77, .22);
-  --marca-35: rgba(255, 143, 146, .45);
+  --grad-suave: rgba(207, 53, 61, .14);
+  --marca-10: rgba(207, 53, 61, .12);
+  --marca-20: rgba(207, 53, 61, .24);
+  --marca-35: rgba(255, 138, 143, .45);
 
   /* Status em relação à meta */
   --verde: #4CC38A;
   --amarelo: #E5A93B;
-  --vermelho: #C2605A;
+  --vermelho: #D0645D;
 
-  /* Superfícies */
-  --fundo: #0F0C0D;
-  --fundo-2: #141011;
-  --card: #191314;
-  --card-solido: #191314;
-  --card-2: #221A1B;
-  --borda: #2E2425;
-  --borda-2: #3D3132;
-  --grade: rgba(190, 160, 160, .13);
-  --texto: #F2ECEB;
-  --texto-2: #B8A9A8;
-  --texto-3: #7E6F6E;
-  --sombra: 0 1px 2px rgba(0, 0, 0, .3);
-  --sombra-hover: 0 6px 18px -8px rgba(0, 0, 0, .6);
-  --sombra-flutuante: 0 12px 32px -12px rgba(0, 0, 0, .7);
+  /* Superfícies: grafite */
+  --fundo: #0D0F12;
+  --fundo-2: #111317;
+  --card: #16191D;
+  --card-solido: #16191D;
+  --card-2: #1E2126;
+  --borda: #262A30;
+  --borda-2: #353A42;
+  --grade: rgba(170, 180, 195, .12);
+  --texto: #ECEEF1;
+  --texto-2: #A7AEB9;
+  --texto-3: #858C98;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .35);
+  --sombra-hover: 0 4px 14px -6px rgba(0, 0, 0, .6);
+  --sombra-flutuante: 0 16px 40px -16px rgba(0, 0, 0, .75);
   --brilho-fundo: none;
 
   /* Tipografia */
   --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --fonte-display: var(--fonte);
+  --fonte-display: "Schibsted Grotesk", var(--fonte);
+  --fonte-serifa: var(--fonte-display);
   --fs-xs: .75rem;
   --fs-sm: .8125rem;
   --fs-md: .9375rem;
@@ -61,14 +68,14 @@
   /* Espaçamentos */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px; --e10: 40px;
 
-  /* Bordas */
+  /* Bordas: controles 8px, cartões 12px, palco do timer 20px */
   --r-sm: 6px;
-  --r: 10px;
+  --r: 8px;
   --r-lg: 12px;
   --r-pill: 999px;
 
   /* Layout */
-  --sidebar: 248px;
+  --sidebar: 244px;
   --topo-movel: 56px;
   --barra-inf: 64px;
   --seguro-inf: env(safe-area-inset-bottom, 0px);
@@ -76,39 +83,39 @@
   /* Movimento */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --t-rapido: .15s;
-  --t: .25s;
-  --t-lento: .5s;
+  --t: .22s;
+  --t-lento: .45s;
 
   color-scheme: dark;
 }
 
-/* Tema claro */
+/* Tema claro: papel branco sobre cinza frio */
 :root[data-tema="claro"] {
-  --roxo: #C8323A;
-  --roxo-2: #B02A32;
-  --azul: #D2683F;
-  --ciano: #B7841C;
-  --acento: #B7841C;
-  --grad-suave: rgba(200, 50, 58, .07);
-  --marca-10: rgba(200, 50, 58, .07);
-  --marca-20: rgba(200, 50, 58, .16);
-  --marca-35: rgba(200, 50, 58, .38);
-  --verde: #1F8F5B;
-  --amarelo: #B7791F;
+  --roxo: #C4262E;
+  --roxo-2: #A81F27;
+  --azul: #C9603A;
+  --ciano: #A9771A;
+  --acento: #A9771A;
+  --grad-suave: rgba(196, 38, 46, .07);
+  --marca-10: rgba(196, 38, 46, .07);
+  --marca-20: rgba(196, 38, 46, .16);
+  --marca-35: rgba(196, 38, 46, .38);
+  --verde: #1C8A57;
+  --amarelo: #B07318;
   --vermelho: #A9473F;
-  --fundo: #FAF6F5;
-  --fundo-2: #FFFFFF;
+  --fundo: #F3F4F6;
+  --fundo-2: #FAFAFB;
   --card: #FFFFFF;
   --card-solido: #FFFFFF;
-  --card-2: #F6EFEE;
-  --borda: #EBE0DE;
-  --borda-2: #DCCDCB;
-  --grade: rgba(30, 35, 45, .08);
-  --texto: #1E1516;
-  --texto-2: #5E5050;
-  --texto-3: #917F7E;
-  --sombra: 0 1px 2px rgba(20, 24, 33, .05);
-  --sombra-hover: 0 6px 16px -8px rgba(20, 24, 33, .18);
-  --sombra-flutuante: 0 12px 32px -12px rgba(20, 24, 33, .28);
+  --card-2: #F1F2F4;
+  --borda: #E2E4E8;
+  --borda-2: #CDD1D8;
+  --grade: rgba(20, 28, 40, .08);
+  --texto: #15171C;
+  --texto-2: #4B5260;
+  --texto-3: #656C7A;
+  --sombra: 0 1px 2px rgba(16, 20, 28, .06);
+  --sombra-hover: 0 4px 14px -6px rgba(16, 20, 28, .16);
+  --sombra-flutuante: 0 16px 40px -16px rgba(16, 20, 28, .3);
   color-scheme: light;
 }
