@@ -972,3 +972,37 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .demo-ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .demo-ops .btn { flex: 1 1 96px; justify-content: center; }
 .demo-sair { margin-top: 12px; width: 100%; justify-content: center; }
+
+/* ---------- alinhamento (todas as telas) ---------- */
+/* campos de número, data e hora com a mesma altura dos selects ao lado */
+.campo :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select) { height: 44px; }
+.campo.campo-inline select, .campo.campo-inline input { height: 38px; min-height: 38px; }
+/* Calendário: botão "Hoje" na mesma altura dos campos de mês/ano/data */
+.cal-saltos #cal-hoje { height: 38px; min-height: 38px; }
+/* Metas: rótulo de 1 ou 2 linhas não empurra a caixa; as três ficam na mesma linha */
+@supports (grid-template-rows: subgrid) {
+  .form-metas .linha-campos > .campo { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; align-content: start; }
+  .form-metas .linha-campos > .campo > label { align-self: end; }
+}
+/* Painel: os dois botões de "Olá" com a mesma altura */
+.ola-acoes { align-items: stretch; }
+/* Metas: número de cada quadradinho na mesma altura, mesmo se o título quebrar em 2 linhas */
+.metas-nums > div > b { margin-top: auto; }
+/* Quadradinhos de números (Painel e Estatísticas): título com espaço para 2 linhas, assim os números ficam na mesma altura */
+@supports (grid-template-rows: subgrid) {
+  .grade-resumo .tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 8px; align-content: start; }
+  .grade-ind .tile { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 8px; align-content: start; }
+  .grade-ind .tile > *, .grade-resumo .tile > * { min-width: 0; }
+}
+/* Foco: nomes dos sons na mesma altura, mesmo com descrições de tamanhos diferentes */
+.som-op { align-items: flex-start; }
+/* Celular: grupos de botões quebram em linhas iguais (3+3, 2+2) em vez de 4+2 ou 3+1 */
+@media (max-width: 560px) {
+  .filtros-est .segmentos, #c-vol-aviso, #c-vol-timer, #c-ensino { display: grid; width: 100%; border-radius: 16px; }
+  .filtros-est .segmentos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #c-vol-aviso, #c-vol-timer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #c-ensino { grid-template-columns: minmax(0, 1fr); }
+  .filtros-est .segmentos button, #c-vol-aviso button, #c-vol-timer button, #c-ensino button { min-width: 0; }
+}
+/* Celular: linhas com interruptor/botão viram coluna; o texto não pode ganhar 180 px de altura vazia */
+@media (max-width: 520px) { .alternar > div:first-child { flex: 0 0 auto; width: 100%; } }
