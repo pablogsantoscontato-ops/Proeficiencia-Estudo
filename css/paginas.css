@@ -600,6 +600,23 @@ textarea#f-obs { min-height: 110px; resize: vertical; max-height: 320px; }
 .foco-ciclo { margin: 0; color: var(--texto-2); font-size: .86rem; text-align: center; }
 .foco-hoje { margin-top: var(--e4); display: flex; flex-direction: column; gap: 10px; }
 .foco-cfg { margin-bottom: var(--e3); }
+/* Sessões do timer por dia */
+.timer-dias { margin-top: var(--e5); }
+.timer-dias .td-aviso { margin: 0 0 var(--e4); }
+.timer-dias .td-aviso .ico { color: var(--amarelo, #F2B544); }
+.td-escolha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--e3); }
+.td-campo { margin: 0; flex: 0 1 190px; }
+.td-escolha .btn-icone:disabled { opacity: .4; cursor: default; }
+.td-mats, .td-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.td-mats li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--borda); font-size: .88rem; }
+.td-mats li:last-child { border-bottom: 0; }
+.td-mats li span { margin-left: auto; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.td-tit-lista { margin-top: var(--e4); }
+.td-lista { max-height: 280px; overflow-y: auto; gap: 4px; }
+.td-lista button { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda); background: var(--card-2); color: var(--texto); font: inherit; font-size: .86rem; cursor: pointer; text-align: left; }
+.td-lista button:hover { border-color: var(--roxo-2); }
+.td-lista button[aria-pressed="true"] { border-color: var(--roxo); box-shadow: inset 0 0 0 1px var(--roxo); }
+.td-lista button span:last-child { color: var(--texto-2); font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .foco-play { min-width: 150px; height: 56px; } .foco-acoes { gap: 12px; } }
 
 /* Mini timer flutuante */
