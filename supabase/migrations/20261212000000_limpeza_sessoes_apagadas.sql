@@ -5,6 +5,14 @@
 -- Depois de 30 dias todos os aparelhos já receberam a exclusão, então a linha pode sair.
 -- Roda todo dia às 03:30 (UTC) com o pg_cron do Supabase.
 
+-- ATENÇÃO: rode no projeto do site, o mesmo de js/nuvem.js (bcdstwkopsmjeeducnyb.supabase.co).
+do $$
+begin
+  if to_regclass('public.sessoes') is null then
+    raise exception 'Tabela public.sessoes não existe neste projeto. Rode este arquivo no projeto bcdstwkopsmjeeducnyb (o que o site usa em js/nuvem.js).';
+  end if;
+end $$;
+
 create extension if not exists pg_cron;
 
 create or replace function public.limpar_sessoes_apagadas(dias integer default 30)
