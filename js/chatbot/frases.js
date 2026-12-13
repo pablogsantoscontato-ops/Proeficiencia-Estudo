@@ -27,6 +27,8 @@ export function normalizar(texto) {
     .replace(/\.(?!\d)|(?<!\d)\./g, ' ')
     .replace(/:(?!\d)|(?<!\d):/g, ' ')
     .replace(/\s+/g, ' ').trim();
+  // palavras grudadas: "as20" → "as 20", "17as20" → "17 as 20", "17-20h"
+  t = t.replace(/(\d)(as|ate|a)(\d)/g, '$1 $2 $3').replace(/\b(as|das|ate|da|de|desde|e|a)(\d)/g, '$1 $2');
   t = ' ' + t + ' ';
   t = t.replace(/ meio dia e meia /g, ' 12:30 ').replace(/ meio ?dia /g, ' 12h ').replace(/ meia ?noite e meia /g, ' 0:30 ').replace(/ meia ?noite /g, ' 0h ');
   t = t.replace(new RegExp(` (${DEZENAS}) e (${Object.keys(UNIDADES).join('|')}) `, 'g'), (_, a, b) => ` ${NUMEROS[a] + UNIDADES[b]} `);
@@ -142,12 +144,21 @@ export function lerDia(t, hoje) {
   let m;
   if ((m = /\b(anteontem|antes de ontem)\b/.exec(t))) return { data: D.somarDias(hoje, -2), explicita: true, ini: m.index, fim: m.index + m[0].length };
   if ((m = /\bontem\b/.exec(t))) return { data: D.somarDias(hoje, -1), explicita: true, ini: m.index, fim: m.index + m[0].length };
+  const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  if ((m = new RegExp(`\\b(?:dia\\s+)?(\\d{1,2})\\s+de\\s+(${MESES.join('|')})(?:\\s+de\\s+(\\d{4}))?\\b`).exec(t))) {
+    const x = D.lerData(hoje); const mes = MESES.indexOf(m[2]) + 1;
+    let a = m[3] ? +m[3] : x.a;
+    let iso = D.paraISO(a, mes, +m[1]);
+    if (!D.dataValida(iso)) return { erro: 'Essa data não existe. Digite no formato DD/MM/AAAA, ex.: 05/12/2026.' };
+    if (!m[3] && iso > hoje) iso = D.paraISO(a - 1, mes, +m[1]);
+    return { data: iso, explicita: true, ini: m.index, fim: m.index + m[0].length };
+  }
   if ((m = /\bhoje\b/.exec(t))) return { data: hoje, explicita: true, ini: m.index, fim: m.index + m[0].length };
   if ((m = /\b(?:dia\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(t))) {
     const x = D.lerData(hoje);
     let a = m[3] ? +m[3] : x.a; if (a < 100) a += 2000;
     let iso = D.paraISO(a, +m[2], +m[1]);
-    if (!D.dataValida(iso)) return { erro: 'Essa data não existe. Use o formato dd/mm, ex.: 05/12.' };
+    if (!D.dataValida(iso)) return { erro: 'Essa data não existe. Digite no formato DD/MM/AAAA, ex.: 05/12/2026.' };
     if (!m[3] && iso > hoje) iso = D.paraISO(a - 1, +m[2], +m[1]); // "20/12" em janeiro = ano passado
     return { data: iso, explicita: true, ini: m.index, fim: m.index + m[0].length };
   }
@@ -156,7 +167,7 @@ export function lerDia(t, hoje) {
     let a = x.a, mes = x.m;
     if (d > x.d) { mes -= 1; if (!mes) { mes = 12; a -= 1; } }
     const iso = D.paraISO(a, mes, d);
-    if (!D.dataValida(iso)) return { erro: `O dia ${d} não existe nesse mês. Use dd/mm.` };
+    if (!D.dataValida(iso)) return { erro: `O dia ${d} não existe nesse mês. Digite no formato DD/MM/AAAA.` };
     return { data: iso, explicita: true, ini: m.index, fim: m.index + m[0].length };
   }
   if ((m = /\b(?:na |no |nessa |nesse |essa |esse |ultima |ultimo )?(domingo|segunda|terca|quarta|quinta|sexta|sabado)(?: ?feira)?( passada| passado)?\b(?! vez)/.exec(t))) {
@@ -165,6 +176,8 @@ export function lerDia(t, hoje) {
     if (m[2] && volta === 0) volta = 7;
     return { data: D.somarDias(hoje, -volta), explicita: true, ini: m.index, fim: m.index + m[0].length };
   }
+  // data vaga: pergunta em vez de chutar
+  if ((m = /\b(semana passada|mes passado|outro dia|dia desses|esses dias|uns dias atras|fim de semana|final de semana|feriado|ano passado)\b/.exec(t))) return { data: hoje, explicita: false, duvida: m[1], ini: m.index, fim: m.index + m[0].length };
   return { data: hoje, explicita: false };
 }
 
@@ -241,7 +254,7 @@ function porApelido(t, nomes) {
     if (!re.test(t)) continue;
     const k = semAcento(canon);
     const cad = nomes.find((n) => semAcento(n) === k) || nomes.find((n) => semAcento(n).startsWith(k));
-    return cad ? { materia: cad } : { materia: null, nova: canon };
+    return cad ? { materia: cad } : { materia: null, nova: canon, apelido: true };
   }
   return null;
 }
@@ -360,7 +373,8 @@ export function interpretarEstudo(texto, { materias = [], agora = D.agora(), par
   const comecaComTempo = /^\s*(\d|das?\s+\d|meia)/.test(t);
   if (!parcial) {
     // sem verbo: só "2h de inglês" ou "inglês: 2h" (matéria cadastrada, frase curta)
-    if (!temVerbo && !comecaComTempo && !(item.materia && temTempo && !item.escrita && t.split(' ').length <= 6)) return null;
+    const palavras = t.split(' ').length;
+    if (!temVerbo && !comecaComTempo && !(temTempo && !item.escrita && ((item.materia && palavras <= 14) || (item.nova && (item.apelido || palavras <= 8))))) return null;
     if (!temTempo) {
       // "estudei inglês ontem": pergunta o tempo. "estudei bem essa semana": não é registro.
       if (ANALISE.test(t) || !(item.materia || item.nova) || !/\b(estudei|estudamos|revisei|pratiquei|treinei|registrar|registra|registre|anotar|anota|anote|lancar|adicionar|adiciona|salvar|salva)\b/.test(t)) return null;
@@ -391,6 +405,7 @@ function finalizar({ itens, dia, original, t }) {
   }
   return {
     itens, dia, obs,
+    faltaData: !!dia.duvida && !dia.explicita,
     faltaTempo: itens.some((x) => !x.minutos && !x.opcoes),
     faltaMateria: itens.some((x) => !x.materia && !x.nova),
     texto: t,
@@ -402,7 +417,7 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
   const tirar = (ini, fim) => { resto = resto.slice(0, ini) + ' | ' + resto.slice(fim); };
   // dia sai primeiro (posições valem para o texto inteiro, então procuramos de novo aqui)
   const dParte = lerDia(resto, D.isoDeSerial(hojeSerial));
-  if (dParte.explicita && dParte.ini !== undefined) tirar(dParte.ini, dParte.fim);
+  if ((dParte.explicita || dParte.duvida) && dParte.ini !== undefined) tirar(dParte.ini, dParte.fim);
   const dicaM = /\b(?:de|a|da|pela|na)\s+(manha|tarde|noite|madrugada)\b/.exec(resto);
   const item = { minutos: null, inicio: null, opcoes: null };
 
@@ -507,6 +522,7 @@ export function corrigir(anterior, texto, opcoes) {
   const base = anterior.itens[0];
   const dia = novo.dia.explicita ? novo.dia : anterior.dia;
   let item = { ...base };
+  if (novo.dia.explicita) delete item.dia;
   if (temTempo) {
     let nn = n;
     // só o horário mudou: mantém o dia já entendido ("ontem" continua ontem)
@@ -518,16 +534,17 @@ export function corrigir(anterior, texto, opcoes) {
     Object.assign(item, { minutos: nn.minutos, opcoes: nn.opcoes, minutosDentro: nn.minutosDentro, erro: nn.erro });
   }
   if (temMateria) Object.assign(item, { materia: n.materia, nova: n.nova, escrita: n.escrita, varias: n.varias || null });
+  const textoBase = anterior.texto.replace(/\b(hoje|ontem|anteontem|antes de ontem|dia \d{1,2}|\d{1,2}\/\d{1,2}(\/\d{2,4})?|domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/g, ' ');
   // mudou só o dia: recalcula os horários no dia novo
   if (novo.dia.explicita && !temTempo && base.opcoes) {
-    const r = interpretarEstudo(anterior.texto + ' ' + limpo, { ...opcoes, parcial: true });
+    const r = interpretarEstudo(textoBase + ' ' + limpo, { ...opcoes, parcial: true });
     if (r && r.erro) return r;
-    if (r && r.itens.length === 1 && r.itens[0].opcoes) item = { ...item, opcoes: r.itens[0].opcoes };
+    if (r && r.itens.length === 1 && r.itens[0].opcoes) item = { ...item, opcoes: r.itens[0].opcoes, dia: r.itens[0].dia };
   }
-  const textoBase = anterior.texto.replace(/\b(hoje|ontem|anteontem|antes de ontem|dia \d{1,2}|\d{1,2}\/\d{1,2}(\/\d{2,4})?|domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/g, ' ');
   return {
     ...anterior, itens: [item], dia,
     faltaTempo: !item.minutos && !item.opcoes, faltaMateria: !item.materia && !item.nova,
+    faltaData: !dia.explicita && !!dia.duvida,
     texto: (novo.dia.explicita ? textoBase : anterior.texto) + ' ' + tn,
   };
 }

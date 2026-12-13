@@ -118,6 +118,7 @@ function prepararRegistro(est) {
       completar: est,
     };
   }
+  if (est.faltaData) return perguntaCampo('data', est, `Não entendi qual dia foi "${est.dia.duvida}".`);
   const sessoes = montarSessoes(est, 0);
   const hoje = D.hojeISO();
   if (sessoes.some((x) => !D.dataValida(x.data))) return { texto: `Não entendi a data. ${EX_REGISTRO}` };
@@ -132,7 +133,9 @@ function prepararRegistro(est) {
   const linhas = ['Entendi assim:'];
   est.itens.forEach((it) => {
     const nome = it.materia || montarSessoes({ ...est, itens: [it] })[0].materia;
-    const tempo = it.opcoes ? `${h(it.minutosDentro || it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}` : h(it.minutos);
+    const tempo = it.opcoes
+      ? (it.minutosDentro ? `${h(it.minutosDentro)}, começando às ${rotuloHorario(it.opcoes[0]).slice(4, 9)} (você disse ${rotuloHorario(it.opcoes[0])})` : `${h(it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}`)
+      : h(it.minutos);
     const extra = it.nova ? ' (matéria nova, vou criar)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
     const diaItem = est.itens.length > 1 && it.dia && it.dia.data !== est.dia.data ? `, ${quandoTxt(it.dia.data)}` : '';
     linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
@@ -140,11 +143,21 @@ function prepararRegistro(est) {
   const dias = [...porDia.keys()].sort();
   const ajustado = est.dia.ajustado || est.itens.some((i) => i.dia && i.dia.ajustado);
   if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}${ajustado ? '. Esse horário de hoje ainda não chegou, então considerei ontem.' : ''}`);
-  else if (est.itens.length === 1) linhas.push(`• Quando: ${dias.map(quandoTxt).join(' e ')}. Vira ${sessoes.length} sessões, uma por dia.`);
+  else if (est.itens.length === 1) {
+    const fimDe = (x) => D.paraHora(D.lerHora(x.inicio || '00:00') + x.minutos).replace(/^00:00$/, '24:00');
+    linhas.push(`• O dia vai de 00h a 00h, então vira ${sessoes.length} sessões:`);
+    sessoes.forEach((x) => linhas.push(`   ${quandoTxt(x.data)}: ${x.inicio ? `das ${x.inicio} às ${fimDe(x)}` : h(x.minutos)}`));
+  }
   if (est.obs) linhas.push(`• Anotação: "${est.obs}"`);
   linhas.push('É isso?');
   const extras = [];
-  const alt = est.itens.length === 1 && est.itens[0].opcoes && est.itens[0].opcoes[1];
+  const it0 = est.itens.length === 1 ? est.itens[0] : null;
+  if (it0 && it0.opcoes && it0.minutosDentro) {
+    // "17 às 20 por 2h": foram 2h ou o intervalo inteiro?
+    extras.push({ rotulo: `Não, foram ${h(it0.opcoes[0].dur)} (${rotuloHorario(it0.opcoes[0]).replace(/ \(.*\)$/, '')})`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...it0, minutosDentro: null, opcoes: [it0.opcoes[0]] }] } } } });
+  }
+  if (it0 && it0.nova) extras.push({ rotulo: 'Não, era outra matéria', tipo: 'campo', valor: { campo: 'materia', est } });
+  const alt = it0 && !it0.minutosDentro && it0.opcoes && it0.opcoes[1];
   if (alt) {
     const sAlt = montarSessoes(est, 1);
     const dAlt = sAlt[0].data !== sessoes[0].data ? ` ${quandoTxt(sAlt[0].data).replace(/ \(.*\)$/, '')}` : '';
@@ -154,6 +167,31 @@ function prepararRegistro(est) {
     texto: linhas.join('\n'),
     confirmar: { acao: 'registrar', dados: { sessoes }, est },
     rotuloSim: 'Sim, salvar', rotuloNao: 'Não, corrigir', extras,
+  };
+}
+
+/** Pergunta só um campo (data, matéria ou tempo) para corrigir o que foi entendido. */
+export function perguntaCampo(campo, est, antes = '') {
+  const comp = (rotulo, texto) => ({ rotulo, tipo: 'completar', valor: { texto: texto || rotulo, est } });
+  const pre = antes ? antes + ' ' : '';
+  if (campo === 'data') {
+    const hoje = D.hojeISO();
+    const dias = [0, -1, -2].map((n) => D.somarDias(hoje, n));
+    return {
+      texto: `${pre}Qual dia foi? Toque abaixo ou digite no formato DD/MM/AAAA, ex.: ${D.fmtData(D.somarDias(hoje, -3))}.`,
+      botoes: dias.map((d, i) => comp(['Hoje', 'Ontem', 'Anteontem'][i] + ` (${D.fmtDataCurta(d)})`, D.fmtData(d))),
+      completar: est,
+    };
+  }
+  if (campo === 'materia') {
+    const atual = est.itens[0] && (est.itens[0].materia || est.itens[0].nova);
+    const nomes = nomesMaterias().filter((n) => sem(n) !== sem(atual || '')).slice(0, 5);
+    return { texto: `${pre}Qual matéria? Toque abaixo ou digite o nome.`, botoes: nomes.map((n) => comp(n)), completar: est };
+  }
+  return {
+    texto: `${pre}Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h".`,
+    botoes: ['30 min', '1h', '1h30', '2h'].map((x) => comp(x)),
+    completar: est,
   };
 }
 
