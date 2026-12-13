@@ -7,7 +7,7 @@
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, materias, lerBruto, gravarBruto, removerBruto, prefs } from '../armazenamento.js';
-import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase, perguntaCampo } from './acoes.js';
+import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase, perguntaCampo, REPERTORIO } from './acoes.js';
 import { interpretarEstudo } from './frases.js';
 import { acharDuvidas, duvida, duvidasDaCategoria, CATEGORIAS_DUVIDA, pareceDuvida } from './duvidas.js';
 
@@ -414,13 +414,15 @@ function exemplos() {
 }
 function naoEntendi() {
   estado.pendente = null;
-  adicionar('bot', 'Hmm, não entendi essa. 🦉 Se é uma dúvida sobre o site, toque em "Escolher minha dúvida" que eu mostro uma lista. Eu também analiso seus estudos ("estudei bem essa semana?") e anoto ("estudei 45 min de matemática ontem").',
-    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...sug('Estudei bem essa semana?', 'Estudei 2h de inglês hoje', 'O que você sabe fazer?')]);
+  adicionar('bot', 'Hmm, não entendi essa. 🦉 Para registrar, diga matéria e horário (ou tempo), em qualquer ordem. Exemplos que funcionam:\n' + REPERTORIO.slice(0, 5).map((f) => `• "${f}"`).join('\n') + '\nSe é uma dúvida sobre o site, toque em "Escolher minha dúvida".',
+    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...sug(REPERTORIO[1], REPERTORIO[2], 'O que você sabe fazer?')]);
 }
-function marcarUsado(msgId) {
+function marcarUsado(msgId, forcar = false) {
   const m = estado.mensagens.find((x) => x.id === msgId);
-  // Botões de completar (matéria, tempo) seguem clicáveis: cada um leva junto o que já foi entendido.
-  if (m && !(m.botoes && m.botoes.length && m.botoes.every((b) => b.tipo === 'completar'))) m.usado = true;
+  if (!m) return;
+  // Confirmações de registro e botões de completar seguem clicáveis: cada botão leva junto o que já foi entendido.
+  if (!forcar && (m.persistente || (m.botoes && m.botoes.length && m.botoes.every((b) => b.tipo === 'completar')))) return;
+  m.usado = true;
 }
 
 /** Trata Sim/Não (botão ou digitado). Resolve true se a mensagem foi uma resposta. */
@@ -436,17 +438,12 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
     adicionar('bot', 'Ok, não salvei nada.');
     return true;
   }
-  marcarUsado(p.msg);
+  marcarUsado(p.msg, p.tipo === 'acao');
   estado.pendente = null;
   if (p.tipo === 'acao') {
     if (ehSim) { const r = await executarAcao(p.acao, p.dados); adicionar('bot', r.texto, r.botoes); }
-    else if (p.est) {
-      // Registro: em vez de largar tudo, espera a correção
-      const m = adicionar('bot', 'Ok, não salvei. O que está errado? Toque abaixo ou escreva a correção: "foram 3h", "era matemática", "10/12/2026", "das 15h às 17h".',
-        [{ rotulo: 'A data', tipo: 'campo', valor: { campo: 'data', est: p.est } }, { rotulo: 'A matéria', tipo: 'campo', valor: { campo: 'materia', est: p.est } }, { rotulo: 'O horário ou tempo', tipo: 'campo', valor: { campo: 'tempo', est: p.est } }, { rotulo: 'Cancelar', tipo: 'nao' }]);
-      estado.pendente = { tipo: 'completar', est: p.est, msg: m.id };
-      salvarHistorico();
-    } else adicionar('bot', 'Tudo bem, não mudei nada.');
+    else if (p.est) opcoesCorrecao(p.est);
+    else adicionar('bot', 'Tudo bem, não mudei nada.');
     return true;
   }
   if (ehNao) { mostrarCategorias('Sem problemas! Escreva de outro jeito, ou toque no assunto da sua dúvida:'); return true; }
@@ -455,6 +452,15 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
     return true;
   }
   return true;
+}
+
+/** Registro recusado: mostra o que dá para corrigir e espera a correção. */
+function opcoesCorrecao(est) {
+  const campo = (rotulo, c) => ({ rotulo, tipo: 'campo', valor: { campo: c, est } });
+  const m = adicionar('bot', 'Ok, não salvei. O que está errado? Toque abaixo ou escreva a correção, ex.: "foram 3h", "era matemática", "10/12/2026" ou "das 15h às 17h".',
+    [campo('A data', 'data'), campo('A matéria', 'materia'), campo('O horário ou tempo', 'tempo'), { rotulo: 'Cancelar', tipo: 'nao' }]);
+  estado.pendente = { tipo: 'completar', est, msg: m.id };
+  salvarHistorico();
 }
 
 /* ---------- Limites de envio ---------- */
@@ -477,7 +483,13 @@ async function aplicarComando(cmd) {
   const p = prepararComando(cmd);
   if (!p) return false;
   if (p.timer) { await comandoTimer(p.timer); return true; }
-  if (p.confirmar) {
+  if (p.confirmar && p.confirmar.acao === 'registrar') {
+    // Botões que valem a qualquer momento: "Sim" já leva as sessões, "Não" leva o que foi entendido.
+    const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'exec', estilo: 'sim', valor: { acao: 'registrar', dados: p.confirmar.dados } }, ...(p.extras || []), { rotulo: p.rotuloNao || 'Não', tipo: 'corrigirReg', estilo: 'nao', valor: { est: p.confirmar.est } }]);
+    m.persistente = true;
+    estado.pendente = { tipo: 'acao', acao: 'registrar', dados: p.confirmar.dados, msg: m.id, est: p.confirmar.est };
+    salvarHistorico();
+  } else if (p.confirmar) {
     const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, ...(p.extras || []), { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
     estado.pendente = { tipo: 'acao', acao: p.confirmar.acao, dados: p.confirmar.dados, msg: m.id };
     if (p.confirmar.est) estado.pendente.est = p.confirmar.est;
@@ -522,9 +534,11 @@ async function processar(texto) {
   const pend = estado.pendente;
   if (pend && pend.est) {
     const nova = interpretarEstudo(texto, opcoesFrase());
-    const completa = nova && !nova.erro && !nova.faltaTempo && !nova.faltaMateria;
-    if (!completa) {
-      const cmd = corrigirRegistro(pend.est, texto);
+    const completa = nova && !nova.erro && !nova.faltaTempo && !nova.faltaMateria && !nova.faltaData;
+    // frase nova e inteira (mesmo com erro, ex.: horário futuro) é um pedido novo, não uma correção
+    const fraseNova = nova && (completa || (nova.erro && /\b(estudei|fiz|treinei|revisei|pratiquei|li)\b/i.test(texto)));
+    if (!fraseNova) {
+      const cmd = corrigirRegistro(pend.est, texto, pend.tipo === 'completar');
       if (cmd && cmd.est && cmd.est.erro) {
         // erro na correção (ex.: data que não existe): avisa e continua esperando a correção
         const m = adicionar('bot', `${cmd.est.erro} Tente de novo.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
@@ -617,8 +631,12 @@ export function clicarBotao(msgId, indice) {
     else if (b.tipo === 'exec' && b.valor && b.valor.acao === 'confirmarAlternativa') {
       if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
       await aplicarComando({ tipo: 'registrar', est: b.valor.dados.est });
-    } else if (b.tipo === 'exec' && b.valor) {
+    } else if (b.tipo === 'corrigirReg' && b.valor) {
       if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      opcoesCorrecao(b.valor.est);
+    } else if (b.tipo === 'exec' && b.valor) {
+      // a confirmação clicada deixa de valer; outra pergunta em aberto continua valendo
+      if (estado.pendente && (estado.pendente.msg === m.id || !estado.pendente.est)) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
       const r = await executarAcao(b.valor.acao, b.valor.dados);
       adicionar('bot', r.texto, r.botoes);
     } else if (b.tipo === 'ir') {
