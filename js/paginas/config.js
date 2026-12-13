@@ -5,6 +5,7 @@ import { icone } from '../icones.js';
 import { $, esc, aviso, confirmar, botaoAjuda } from '../ui.js';
 import { formMetasHTML, ligarFormMetas } from './metas.js';
 import * as N from '../nuvem.js';
+import * as AP from '../apagar-dados.js';
 import { baixarPlanilha } from '../planilha.js';
 import * as AV from '../avisos.js';
 import * as DM from '../demo.js';
@@ -199,13 +200,10 @@ ${A.emDemo() ? '<section class="card entra"><p class="mini">A limpeza dos dados 
   });
 
   $('#apagar', el)?.addEventListener('click', async () => {
-    if (!(await confirmar({ titulo: 'Apagar todos os dados?', texto: conta.usuario ? 'Todas as sessões, matérias, metas, provas e preferências serão apagadas da sua conta, em todos os aparelhos. Essa ação não pode ser desfeita.' : 'Todas as sessões, matérias, metas, provas e preferências serão apagadas deste aparelho. Essa ação não pode ser desfeita.', ok: 'Apagar tudo', perigo: true }))) return;
+    if (!(await confirmar({ titulo: 'Apagar todos os dados?', texto: `${AP.oQueSeraApagado()} Essa ação não pode ser desfeita.`, ok: 'Apagar tudo', perigo: true }))) return;
     if (!(await confirmar({ titulo: 'Tem certeza?', texto: 'Última confirmação: os dados serão apagados permanentemente.', ok: 'Sim, apagar', perigo: true }))) return;
-    if (conta.usuario) {
-      const r = await N.apagarDadosDaConta();
-      if (!r.ok) { aviso(r.erro, 'erro', 7000); return; }
-    }
-    A.apagarTudo();
+    const r = await AP.apagarTodosOsDados();
+    if (!r.ok) { aviso(r.erro, 'erro', 7000); return; }
     const chat = await import('../chatbot/motor.js'); chat.limparHistorico();
     aviso('Todos os dados foram apagados.'); render();
   });

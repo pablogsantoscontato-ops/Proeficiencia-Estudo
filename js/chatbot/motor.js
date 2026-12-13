@@ -432,7 +432,24 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   const ehSim = SIM.includes(n) || /^(salvar|salva|pode salvar|confirmo|confirmar|pode|manda|baixar|apagar|apaga|mudar|substituir|salvar meta|mudar meta)$/.test(n);
   const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter|nenhuma|nenhuma delas|nao e|nao e essa|e outra|outra|outra duvida|e outra duvida|nao e outra|nao e outra coisa|nao e outra duvida)$/.test(n);
   if (!viaBotao && !ehSim && !ehNao) return false;
+  if (p.tipo === 'apagarTudo') {
+    if (!ehNao) return false;
+    marcarUsado(p.msg, true); estado.pendente = null;
+    adicionar('bot', 'Ok, não apaguei nada.');
+    salvarHistorico();
+    return true;
+  }
   if (p.tipo === 'completar') {
+    const perguntou = estado.mensagens.find((x) => x.id === p.msg);
+    if (/^nenhuma( delas)?$/.test(n) && p.est && perguntou && (perguntou.botoes || []).some((b) => b.valor && b.valor.campo === 'materiaNova')) {
+      // "nenhuma delas" na pergunta da matéria = matéria nova
+      marcarUsado(p.msg); estado.pendente = null;
+      const q = perguntaCampo('materiaNova', p.est);
+      const mm = adicionar('bot', q.texto, q.botoes);
+      estado.pendente = { tipo: 'completar', est: p.est, msg: mm.id };
+      salvarHistorico();
+      return true;
+    }
     if (!ehNao) return false;
     marcarUsado(p.msg); estado.pendente = null;
     adicionar('bot', 'Ok, não salvei nada.');
@@ -479,7 +496,32 @@ export function aplicarLimites(texto) {
 }
 
 /* ---------- Comandos (ações) ---------- */
+const FRASE_APAGAR = 'EU CONFIRMO';
+function pedirApagarTudo() {
+  const lista = registros().length, mats = materias().length;
+  const m = adicionar('bot', `Posso apagar todos os seus dados. Vai sumir: ${lista} ${lista === 1 ? 'sessão' : 'sessões'}, ${mats} ${mats === 1 ? 'matéria' : 'matérias'}, metas, provas e preferências. Isso não tem volta.\nSe quer mesmo, digite ${FRASE_APAGAR} abaixo. Para desistir, toque em Cancelar.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+  estado.pendente = { tipo: 'apagarTudo', msg: m.id };
+  salvarHistorico();
+}
+async function confirmarApagarTudo(texto) {
+  const msg = estado.pendente.msg;
+  marcarUsado(msg, true); estado.pendente = null;
+  const digitou = String(texto).trim().replace(/[.!]+$/, '').replace(/\s+/g, ' ').toUpperCase();
+  if (digitou !== FRASE_APAGAR) {
+    adicionar('bot', `Não apaguei nada. Para apagar, peça de novo e digite exatamente ${FRASE_APAGAR}.`);
+    salvarHistorico();
+    return;
+  }
+  const AP = await import('../apagar-dados.js');
+  const r = await AP.apagarTodosOsDados();
+  if (!r.ok) { adicionar('bot', `Não consegui apagar: ${r.erro || 'erro na conexão'}. Nada foi apagado neste aparelho. Tente de novo.`); salvarHistorico(); return; }
+  limparHistorico();
+  adicionar('bot', 'Pronto, apaguei todos os seus dados. O site está zerado. 🦉');
+  salvarHistorico();
+}
+
 async function aplicarComando(cmd) {
+  if (cmd.tipo === 'apagarTudo') { pedirApagarTudo(); return true; }
   const p = prepararComando(cmd);
   if (!p) return false;
   if (p.timer) { await comandoTimer(p.timer); return true; }
@@ -530,6 +572,7 @@ async function processar(texto) {
   const id = identificarIntencao(texto);
   const n = id.normalizado;
   if (await tratarRespostaConfirmacao(n, false)) return;
+  if (estado.pendente && estado.pendente.tipo === 'apagarTudo') return confirmarApagarTudo(texto);
   // Registro em andamento: a mensagem pode completar ou corrigir ("2h", "era matemática", "ontem")
   const pend = estado.pendente;
   if (pend && pend.est) {

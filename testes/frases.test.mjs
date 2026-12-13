@@ -190,3 +190,11 @@ test('madrugada: "ontem das 23 às 04" dito à 01:30 é de 12 para 13, ainda em 
   const r3 = interpretarEstudo('estudei hoje das 17 as 23 matematica', { ...o, agora: { data: '2026-12-13', hora: '00:30' } });
   assert.deepEqual(linha(montarSessoes(r3)), [['2026-12-12', '17:00', 360, 'Matemática']]);
 });
+
+test('matéria nova entre a data e o horário ("estudei ontem medicina 18 as 20")', () => {
+  const o = { materias: ['Inglês', 'Tecnologia', 'Matemática', 'História'], agora: { data: '2026-12-13', hora: '01:45' } };
+  const r = interpretarEstudo('estudei ontem medicina 18 as 20', o);
+  assert.equal(r.itens[0].nova, 'medicina');
+  assert.deepEqual(montarSessoes(r).map((x) => [x.data, x.inicio, x.minutos, x.materia]), [['2026-12-12', '18:00', 120, 'Medicina']]);
+  assert.ok(interpretarEstudo('estudei ontem 18 as 20', o).faltaMateria);
+});
