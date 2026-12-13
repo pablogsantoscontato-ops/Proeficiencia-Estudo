@@ -38,3 +38,13 @@ export function apagarMateriaToda(nome) {
   A.salvarMaterias(A.materias().filter((m) => A.chaveMateria(m.nome) !== k));
   return { ok: true, sessoes: n };
 }
+
+/** Todas as matérias que têm algo para apagar: as da lista e as que só aparecem nas sessões ou provas. */
+export function materiasParaApagar() {
+  const vistos = new Map();
+  const add = (n) => { if (n && !vistos.has(A.chaveMateria(n))) vistos.set(A.chaveMateria(n), n); };
+  A.materias().forEach((m) => add(m.nome));
+  A.registros().forEach((r) => add(r.materia));
+  A.provas().forEach((p) => add(p.materia));
+  return [...vistos.values()];
+}

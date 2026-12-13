@@ -307,10 +307,10 @@ mark { background: rgba(240, 180, 76, .35); color: inherit; border-radius: 4px; 
   .chat-exemplos .chip-sug:nth-child(n+4) { display: none; } /* telas pequenas: só 3 frases */
 }
 /* Sugestões por tópico */
-.chat-btn-sug { flex: none; align-self: stretch; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--borda); background: var(--card); color: var(--texto-2); font-weight: 700; font-size: .85rem; border-radius: var(--raio, 12px); }
+.chat-btn-sug { flex: none; align-self: stretch; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--borda); background: var(--card); color: var(--texto-2); font-weight: 700; font-size: .85rem; border-radius: var(--r); }
 .chat-btn-sug:hover, .chat-btn-sug.ativo { color: var(--texto); border-color: var(--borda-2); background: var(--card-2); }
 .chat-btn-sug .ico { width: 18px; height: 18px; }
-.chat-topicos { flex: none; margin: 0 16px 8px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--raio, 12px); background: var(--card-2); max-height: 46vh; overflow-y: auto; }
+.chat-topicos { flex: none; margin: 0 16px 8px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--r); background: var(--card-2); max-height: 46vh; overflow-y: auto; }
 .chat-topicos[hidden] { display: none; }
 .chat-topicos-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: .9rem; }
 .chat-topicos-fechar { border: 0; background: none; color: var(--texto-2); padding: 4px; border-radius: 8px; cursor: pointer; display: inline-flex; }
@@ -419,3 +419,12 @@ html.chat-cheio { overflow: hidden; }
 .chat-compacto .chat-btn-sug { padding: 0 10px; }
 .chat-compacto .chat-topicos { margin: 0 10px 8px; }
 .chat-compacto .chat-topicos-lista { grid-template-columns: 1fr; }
+
+/* Lista para marcar no chat (ex.: matérias para apagar) */
+.chat-selecao { display: grid; gap: 6px; margin: 10px 0 2px; }
+.chat-selecao-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--card); cursor: pointer; }
+.chat-selecao-item:has(input:checked) { border-color: var(--vermelho); background: var(--card-2); }
+.chat-selecao-item input { width: 18px; height: 18px; accent-color: var(--vermelho); flex: none; margin: 0; }
+.chat-selecao-nome { font-weight: 700; color: var(--texto); }
+.chat-selecao-item small { margin-left: auto; color: var(--texto-2); font-size: .8rem; }
+.chat-selecao-item:has(input:disabled) { cursor: default; opacity: .75; }

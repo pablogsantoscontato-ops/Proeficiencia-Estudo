@@ -82,6 +82,18 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     }
     const corpo = document.createElement('div'); corpo.className = 'msg-corpo';
     const p = document.createElement('p'); p.textContent = m.texto; corpo.appendChild(p);
+    if (m.selecao) {
+      // lista para marcar (ex.: matérias para apagar)
+      const sel = document.createElement('div'); sel.className = 'chat-selecao';
+      m.selecao.opcoes.forEach((o) => {
+        const lb = document.createElement('label'); lb.className = 'chat-selecao-item';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = o.nome; cb.disabled = !!m.usado; cb.checked = !!(m.marcadas && m.marcadas.includes(o.nome));
+        const nm = document.createElement('span'); nm.className = 'chat-selecao-nome'; nm.textContent = o.nome;
+        const inf = document.createElement('small'); inf.textContent = o.info || '';
+        lb.append(cb, nm, inf); sel.appendChild(lb);
+      });
+      corpo.appendChild(sel);
+    }
     if (m.botoes) {
       const bx = document.createElement('div'); bx.className = 'msg-botoes';
       m.botoes.forEach((b, i) => {
@@ -92,6 +104,13 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
         bt.textContent = b.rotulo;
         bt.disabled = !!m.usado;
         if (b.tipo === 'modelo') { bt.className = 'btn btn-opcao btn-largo btn-modelo'; bt.disabled = false; bt.title = 'Toque para editar e enviar'; bt.addEventListener('click', () => preencherModelo(b.valor)); }
+        else if (b.tipo === 'enviarSelecao') bt.addEventListener('click', () => {
+          const nomes = [...corpo.querySelectorAll('.chat-selecao input:checked')].map((x) => x.value);
+          if (!nomes.length) { aviso('Marque pelo menos uma matéria.', 'info'); return; }
+          bx.querySelectorAll('button').forEach((x) => (x.disabled = true));
+          corpo.querySelectorAll('.chat-selecao input').forEach((x) => (x.disabled = true));
+          M.enviarSelecao(m.id, nomes);
+        });
         else bt.addEventListener('click', () => { bx.querySelectorAll('button').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });
         bx.appendChild(bt);
       });
