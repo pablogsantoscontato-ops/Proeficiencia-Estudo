@@ -16,7 +16,7 @@ export function montar(el, params) {
     <div class="cab-chat-acoes">
       ${oculto ? `<button class="btn btn-sec btn-peq" id="reativar">${icone('assistente')} Reativar Lumi flutuante</button>` : ''}
       <button class="btn btn-sec btn-peq" id="o-que-faz">O que ela sabe fazer?</button>
-      <button class="btn btn-fantasma btn-peq" id="limpar-chat">${icone('vassoura')} Limpar chat</button>
+      <button class="btn btn-fantasma btn-peq" id="limpar-chat">${icone('lixo')} Limpar chat</button>
     </div>
   </div>
   <section class="card chat-pagina entra" id="chat-area"></section>`;
