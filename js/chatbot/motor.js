@@ -419,7 +419,8 @@ function naoEntendi() {
 }
 function marcarUsado(msgId) {
   const m = estado.mensagens.find((x) => x.id === msgId);
-  if (m) m.usado = true;
+  // Botões de completar (matéria, tempo) seguem clicáveis: cada um leva junto o que já foi entendido.
+  if (m && !(m.botoes && m.botoes.length && m.botoes.every((b) => b.tipo === 'completar'))) m.usado = true;
 }
 
 /** Trata Sim/Não (botão ou digitado). Resolve true se a mensagem foi uma resposta. */
@@ -590,7 +591,14 @@ export function clicarBotao(msgId, indice) {
   comDigitando(async () => {
     if (b.tipo === 'sim') await tratarRespostaConfirmacao('sim', true);
     else if (b.tipo === 'nao') await tratarRespostaConfirmacao('nao', true);
-    else if (b.tipo === 'completar') await processar(String(b.valor || ''));
+    else if (b.tipo === 'completar') {
+      const v = b.valor || '';
+      if (v && typeof v === 'object' && v.est) {
+        if (estado.pendente && estado.pendente.msg !== m.id) marcarUsado(estado.pendente.msg);
+        estado.pendente = { tipo: 'completar', est: v.est, msg: m.id };
+      }
+      await processar(String(typeof v === 'object' ? v.texto : v));
+    }
     else if (b.tipo === 'exec' && b.valor && b.valor.acao === 'confirmarAlternativa') {
       if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
       await aplicarComando({ tipo: 'registrar', est: b.valor.dados.est });

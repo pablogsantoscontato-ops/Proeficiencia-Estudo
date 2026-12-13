@@ -218,12 +218,44 @@ function materiaDita(resto) {
   return null;
 }
 
-/** Acha matéria: cadastrada, quase igual (erro de digitação) ou nova. */
+/* Apelidos e jeitos comuns de chamar as matérias. */
+const APELIDOS = [
+  ['Matemática', /\b(mat|mate|matematica|matematicas|matem|calculo)\b/],
+  ['Português', /\b(port|portugues|portuga|lingua portuguesa|gramatica)\b/],
+  ['Inglês', /\b(ing|ingles|english)\b/],
+  ['Espanhol', /\b(esp|espanhol|spanish)\b/],
+  ['História', /\b(hist|historia)\b/],
+  ['Geografia', /\b(geo|geografia)\b/],
+  ['Biologia', /\b(bio|biologia)\b/],
+  ['Física', /\b(fis|fisica)\b/],
+  ['Química', /\b(quim|quimica)\b/],
+  ['Redação', /\b(red|redacao)\b/],
+  ['Filosofia', /\b(filo|filosofia)\b/],
+  ['Sociologia', /\b(socio|sociologia)\b/],
+  ['Literatura', /\b(lit|literatura)\b/],
+  ['Programação', /\b(prog|programacao|programar|codigo)\b/],
+  ['Tecnologia', /\b(tec|tech|tecnologia|ti)\b/],
+];
+function porApelido(t, nomes) {
+  for (const [canon, re] of APELIDOS) {
+    if (!re.test(t)) continue;
+    const k = semAcento(canon);
+    const cad = nomes.find((n) => semAcento(n) === k) || nomes.find((n) => semAcento(n).startsWith(k));
+    return cad ? { materia: cad } : { materia: null, nova: canon };
+  }
+  return null;
+}
+
+/** Acha matéria: cadastrada, apelido, quase igual (erro de digitação) ou nova. */
 export function resolverMateria(t, resto, nomes) {
   const conhecidas = materiasConhecidas(t, nomes);
   if (conhecidas.length === 1) return { materia: conhecidas[0] };
   if (conhecidas.length > 1) return { materia: null, varias: conhecidas.slice(0, 4) };
   const dita = materiaDita(resto);
+  if (!dita || !dita.includes(' ')) {
+    const ap = porApelido(' ' + (dita || resto.replace(/\|/g, ' ')) + ' ', nomes);
+    if (ap) return ap;
+  }
   if (!dita) return { materia: null };
   const k = dita.replace(/\s+/g, ' ');
   const parecida = nomes.map((nome) => ({ nome, d: distancia(semAcento(nome), k) })).filter((x) => x.d <= (k.length >= 8 ? 2 : k.length >= 4 ? 1 : 0)).sort((a, b) => a.d - b.d)[0];
@@ -335,7 +367,7 @@ export function interpretarEstudo(texto, { materias = [], agora = D.agora(), par
       if (item.nova && !item.materia && !/\b(de|em|materia)\s/.test(t) && (item.nova.includes(' ') || item.nova.length < 4)) return null;
     }
   } else if (!temTempo && !item.materia && !item.nova && !dia.explicita) return null;
-  return finalizar({ itens: [item], dia, original, t });
+  return finalizar({ itens: [item], dia: item.dia && item.dia.ajustado ? item.dia : dia, original, t });
 }
 
 /** Recupera a grafia com acentos do texto original ("quimica" → "química"). */
@@ -390,6 +422,12 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
     if (!ops.length) return { ...item, erro: inter.a.h * 60 + inter.a.m === inter.b.h * 60 + inter.b.m ? 'O começo e o fim estão no mesmo horário.' : 'Uma sessão pode ter no máximo 16 horas.' };
     const futuras = ops.filter((o) => o.fimAbs > agoraAbs + 5);
     ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
+    // "hoje das 17 às 23" dito à meia-noite e pouco: para quem ainda não dormiu, "hoje" é ontem
+    if (!ops.length && futuras.length && dia.explicita && dia.data === ag.data && D.lerHora(ag.hora) < 6 * 60) {
+      const diaOntem = { data: D.somarDias(ag.data, -1), explicita: true, ajustado: true };
+      ops = opcoesIntervalo(opcoesHora(inter.a, dicaG), opcoesHora(inter.b, dicaG), diaOntem, agoraAbs).filter((o) => o.fimAbs <= agoraAbs + 5);
+      if (ops.length) item.dia = diaOntem;
+    }
     if (!ops.length) return { ...item, erro: futuras.length ? 'Esse horário ainda não chegou. Registre só o que já estudou.' : 'Não entendi o horário.' };
     ops.sort((x, y) => pontuar(x, dia, hojeSerial) - pontuar(y, dia, hojeSerial) || x.ini - y.ini);
     const melhor = ops[0];
@@ -413,6 +451,12 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
         let ops = [];
         iniOps.forEach((i, k) => ops.push(...opcoesIntervalo([i], [fimOps[k]], dia, agoraAbs)));
         ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
+        if (!ops.length && dia.explicita && dia.data === ag.data && D.lerHora(ag.hora) < 6 * 60) {
+          const diaOntem = { data: D.somarDias(ag.data, -1), explicita: true, ajustado: true };
+          iniOps.forEach((i, k) => ops.push(...opcoesIntervalo([i], [fimOps[k]], diaOntem, agoraAbs)));
+          ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
+          if (ops.length) item.dia = diaOntem;
+        }
         if (ops.length) {
           ops.sort((x, y) => pontuar(x, dia, hojeSerial) - pontuar(y, dia, hojeSerial) || x.ini - y.ini);
           item.opcoes = ops.slice(0, 2);

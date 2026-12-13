@@ -105,7 +105,7 @@ function prepararRegistro(est) {
     const opcoes = it.varias && it.varias.length ? it.varias : materias().slice(0, 4).map((m) => m.nome);
     return {
       texto: it.varias ? `Foi ${it.varias.join(' ou ')}? Diga uma matéria por vez, ou separe: "1h de inglês e 1h de matemática".` : `Entendi ${tempo || 'o estudo'}. De qual matéria?`,
-      botoes: opcoes.map((nome) => ({ rotulo: nome, tipo: 'completar', valor: nome })),
+      botoes: opcoes.map((nome) => ({ rotulo: nome, tipo: 'completar', valor: { texto: nome, est } })),
       completar: est,
     };
   }
@@ -114,7 +114,7 @@ function prepararRegistro(est) {
     const mat = it.materia || it.nova;
     return {
       texto: `Beleza, ${mat}${it.dia && it.dia.explicita ? '' : est.dia.explicita ? ' ' + quandoTxt(est.dia.data).replace(/ \(.*\)$/, '') : ''}. Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h" ou "desde as 15h".`,
-      botoes: ['30 min', '1h', '1h30', '2h'].map((x) => ({ rotulo: x, tipo: 'completar', valor: x })),
+      botoes: ['30 min', '1h', '1h30', '2h'].map((x) => ({ rotulo: x, tipo: 'completar', valor: { texto: x, est } })),
       completar: est,
     };
   }
@@ -138,7 +138,8 @@ function prepararRegistro(est) {
     linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
   });
   const dias = [...porDia.keys()].sort();
-  if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}`);
+  const ajustado = est.dia.ajustado || est.itens.some((i) => i.dia && i.dia.ajustado);
+  if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}${ajustado ? '. Esse horário de hoje ainda não chegou, então considerei ontem.' : ''}`);
   else if (est.itens.length === 1) linhas.push(`• Quando: ${dias.map(quandoTxt).join(' e ')}. Vira ${sessoes.length} sessões, uma por dia.`);
   if (est.obs) linhas.push(`• Anotação: "${est.obs}"`);
   linhas.push('É isso?');

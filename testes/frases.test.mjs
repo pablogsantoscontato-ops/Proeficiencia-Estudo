@@ -65,12 +65,12 @@ test('várias matérias numa frase', () => {
 });
 
 test('matéria nova, erro de digitação e faltando dados', () => {
-  assert.equal(ler('estudei espanhol por 2 horas').itens[0].nova, 'espanhol');
+  assert.equal(ler('estudei espanhol por 2 horas').itens[0].nova, 'Espanhol');
   assert.equal(ler('estudei 2h de inglex').itens[0].materia, 'Inglês');
   const t = ler('estudei 2h de matematca').itens[0];
   assert.equal(t.materia, 'Matemática'); assert.equal(t.escrita, 'matematca');
   assert.ok(ler('estudei inglês ontem').faltaTempo);
-  assert.equal(ler('estudei química ontem').itens[0].nova, 'química');
+  assert.equal(ler('estudei química ontem').itens[0].nova, 'Química');
   assert.ok(ler('foram 2h').faltaMateria);
   assert.equal(ler('estudei demais hoje'), null);
   assert.ok(ler('estudei duas horas').faltaMateria);
@@ -124,4 +124,20 @@ test('frases dos prints do Pablo e variações', () => {
   // corrigir só o horário mantém "ontem"
   const ontem = corrigir(noite('treinei inglês ontem'), 'foi de 14 a 16', opc);
   assert.deepEqual(montarSessoes(ontem).map((x) => [x.data, x.inicio, x.minutos]), [['2026-12-11', '14:00', 120]]);
+});
+
+test('prints da madrugada (00:52): "hoje" vira ontem e apelidos de matéria', () => {
+  const o = { materias: ['Inglês', 'Tecnologia', 'Matemática'], agora: { data: '2026-12-13', hora: '00:52' } };
+  const s = (f) => montarSessoes(interpretarEstudo(f, o)).map((x) => [x.data, x.inicio, x.minutos, x.materia]);
+  assert.deepEqual(s('estudei hoje matematica das 17 ate as 23'), [['2026-12-12', '17:00', 360, 'Matemática']]);
+  assert.deepEqual(s('estudei hoje portugues das 17 ate as 21'), [['2026-12-12', '17:00', 240, 'Português']]);
+  assert.ok(interpretarEstudo('estudei hoje matematica das 17 ate as 23', o).dia.ajustado);
+  const semMat = interpretarEstudo('estudei hoje das 17 ate as 20', o);
+  assert.ok(semMat.faltaMateria);
+  assert.deepEqual(montarSessoes(corrigir(semMat, 'Matemática', o)).map((x) => [x.data, x.inicio, x.minutos, x.materia]), [['2026-12-12', '17:00', 180, 'Matemática']]);
+  const ontem = interpretarEstudo('eu estudei ontem das 15 ate as 20 da noite', o);
+  assert.deepEqual(montarSessoes(corrigir(ontem, 'Inglês', o)).map((x) => [x.data, x.inicio, x.minutos, x.materia]), [['2026-12-12', '15:00', 300, 'Inglês']]);
+  assert.deepEqual(s('estudei mat das 17 as 18 ontem'), [['2026-12-12', '17:00', 60, 'Matemática']]);
+  assert.deepEqual(s('estudei port 2h ontem'), [['2026-12-12', null, 120, 'Português']]);
+  assert.deepEqual(s('das 14 as 16 estudei matemática ontem'), [['2026-12-12', '14:00', 120, 'Matemática']]);
 });
