@@ -293,6 +293,15 @@ export function detectarComando(n, original) {
   const mNova = /(?:adicionar|adiciona|criar|cria|cadastrar|cadastra|nova)\s+(?:a\s+)?(?:materia|disciplina)\s+(?:de\s+|chamada\s+)?([\p{L}0-9 ]{2,40})$/u.exec(n) || /(?:adicionar|adiciona|criar|cria|cadastrar)\s+([\p{L}0-9 ]{2,40}?)\s+(?:como|nas?)\s+materias?/u.exec(n);
   if (mNova && !pergunta) return { tipo: 'novaMateria', nome: titulo(mNova[1].trim()) };
 
+  // Apagar tudo de uma matéria: "apagar tudo de inglês", "excluir a matéria física"
+  if (!pergunta && /\b(apagar|apaga|apague|excluir|exclui|exclua|deletar|deleta|delete|limpar|limpa|zerar|zera|remover|remove|remova)\b/.test(n) && !/\bultim/.test(n)) {
+    const mat = acharMateriaNoTexto(n);
+    if (mat) return { tipo: 'apagarMateria', materia: mat };
+    // "apagar tudo de ingles" com uma matéria que não existe mais: nunca vira "apagar tudo"
+    const de = /\b(?:tudo|dados|estudos|registros|sessoes|materia|disciplina)\s+(?:de|da|do|em)\s+([a-z][a-z ]{1,30})$/.exec(n);
+    if (de && !/^(minha |meu |a |o )?(conta|site|aparelho|celular|computador|tudo|todas?|todos?|materias)\b/.test(de[1])) return { tipo: 'apagarMateria', materia: titulo(de[1].trim()) };
+  }
+
   // Apagar todos os dados: "excluir todos os dados", "apagar tudo", "resetar meus dados"
   if (!pergunta && (/\b(apagar|apaga|apague|excluir|exclui|exclua|deletar|deleta|delete|limpar|limpa|zerar|zera|resetar|reseta|resete|resetar)\s+(?:(?:todos|todas|todo|toda|os|as|o|a|meus|minhas|meu|minha)\s+)*(dados|tudo|estudos|registros|sessoes|informacoes)\b/.test(n) || /^(reset|resetar|zerar tudo|comecar do zero)$/.test(n))) return { tipo: 'apagarTudo' };
 
