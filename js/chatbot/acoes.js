@@ -300,6 +300,8 @@ export function detectarComando(n, original) {
     // "apagar tudo de ingles" com uma matéria que não existe mais: nunca vira "apagar tudo"
     const de = /\b(?:tudo|dados|estudos|registros|sessoes|materia|disciplina)\s+(?:de|da|do|em)\s+([a-z][a-z ]{1,30})$/.exec(n);
     if (de && !/^(minha |meu |a |o )?(conta|site|aparelho|celular|computador|tudo|todas?|todos?|materias)\b/.test(de[1])) return { tipo: 'apagarMateria', materia: titulo(de[1].trim()) };
+    // "apagar todas as matérias", "apagar matérias", "apagar uma matéria": pergunta se seleciona ou apaga todas
+    if (/\b(materias?|disciplinas?)\b/.test(n)) return { tipo: 'escolherApagar' };
   }
 
   // Apagar todos os dados: "excluir todos os dados", "apagar tudo", "resetar meus dados"

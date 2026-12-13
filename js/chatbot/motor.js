@@ -358,8 +358,8 @@ export function limparHistorico() {
   avisar('limpo');
 }
 let seq = 0;
-function adicionar(de, texto, botoes) {
-  const m = { id: 'm' + Date.now().toString(36) + (seq++), de, texto: String(texto), t: Date.now() };
+function adicionar(de, texto, botoes, extra) {
+  const m = { id: 'm' + Date.now().toString(36) + (seq++), de, texto: String(texto), t: Date.now(), ...(extra || {}) };
   if (botoes && botoes.length) { m.botoes = botoes.slice(0, 6); m.usado = false; }
   estado.mensagens.push(m);
   salvarHistorico();
@@ -503,19 +503,52 @@ function pedirApagarTudo() {
   estado.pendente = { tipo: 'apagarTudo', msg: m.id };
   salvarHistorico();
 }
-async function pedirApagarMateria(materia) {
+/** "Inglês: 2 sessões (3h), meta de 45min por dia, 1 prova" */
+function linhaMateria(r) {
+  const p = [`${r.sessoes} ${r.sessoes === 1 ? 'sessão' : 'sessões'}${r.minutos ? ` (${h(r.minutos)})` : ''}`];
+  p.push(r.meta ? `meta de ${h(r.meta)} por dia` : 'sem meta');
+  p.push(r.provas ? `${r.provas} ${r.provas === 1 ? 'prova' : 'provas'}` : 'sem provas');
+  return `${r.nome}: ${p.join(', ')}`;
+}
+async function pedirApagarMateria(materia) { return pedirApagarMaterias([materia]); }
+/** Confirma o que some de cada matéria e pede a frase. */
+async function pedirApagarMaterias(nomes) {
   const AP = await import('../apagar-dados.js');
-  const r = AP.resumoMateria(materia);
-  if (!r.sessoes && !r.provas && !r.naLista) { adicionar('bot', `Não achei nada de ${materia} para apagar.`); salvarHistorico(); return; }
-  const partes = [`${r.sessoes} ${r.sessoes === 1 ? 'sessão' : 'sessões'}${r.minutos ? ` (${h(r.minutos)})` : ''}`];
-  if (r.provas) partes.push(`${r.provas} ${r.provas === 1 ? 'prova' : 'provas'}`);
-  if (r.naLista) partes.push(r.meta ? `a matéria e a meta de ${h(r.meta)} por dia` : 'a matéria da sua lista');
-  const m = adicionar('bot', `Posso apagar tudo de ${r.nome}. Vai sumir: ${partes.join(', ')}. As outras matérias continuam. Isso não tem volta.\nSe quer mesmo, digite "${FRASE_APAGAR}" abaixo. Para desistir, toque em Cancelar.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
-  estado.pendente = { tipo: 'apagarTudo', materia: r.nome, msg: m.id };
+  const rs = nomes.map((n) => AP.resumoMateria(n)).filter((r) => r.sessoes || r.provas || r.naLista);
+  if (!rs.length) { adicionar('bot', `Não achei nada de ${nomes.join(', ')} para apagar.`); salvarHistorico(); return; }
+  const titulo = rs.length === 1 ? `Posso apagar tudo de ${rs[0].nome}.` : `Posso apagar tudo de ${rs.length} matérias.`;
+  const sobra = AP.materiasParaApagar().length > rs.length ? ' As outras matérias continuam.' : '';
+  const m = adicionar('bot', `${titulo} Vai sumir:\n${rs.map((r) => '• ' + linhaMateria(r)).join('\n')}\n${rs.length === 1 ? 'A matéria sai' : 'As matérias saem'} da sua lista.${sobra} Isso não tem volta.\nSe quer mesmo, digite "${FRASE_APAGAR}" abaixo. Para desistir, toque em Cancelar.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+  estado.pendente = { tipo: 'apagarTudo', materias: rs.map((r) => r.nome), msg: m.id };
   salvarHistorico();
 }
+/** "Quer selecionar matérias para apagar ou apagar todas?" */
+async function escolherApagar() {
+  const AP = await import('../apagar-dados.js');
+  const nomes = AP.materiasParaApagar();
+  if (!nomes.length) { adicionar('bot', 'Você não tem matérias para apagar.'); salvarHistorico(); return; }
+  adicionar('bot', 'Quer selecionar matérias para apagar ou apagar todas?', [
+    { rotulo: 'Selecionar matérias', tipo: 'apagarEscolha', valor: 'selecionar' },
+    { rotulo: `Apagar todas (${nomes.length})`, tipo: 'apagarEscolha', valor: 'todas' },
+    { rotulo: 'Cancelar', tipo: 'apagarEscolha', valor: 'cancelar' },
+  ]);
+  salvarHistorico();
+}
+async function mostrarSelecaoApagar() {
+  const AP = await import('../apagar-dados.js');
+  const opcoes = AP.materiasParaApagar().map((n) => { const r = AP.resumoMateria(n); return { nome: r.nome, info: `${r.sessoes} ${r.sessoes === 1 ? 'sessão' : 'sessões'}${r.minutos ? ` · ${h(r.minutos)}` : ''}` }; });
+  adicionar('bot', 'Marque as matérias que quer apagar e toque em Enviar.', [{ rotulo: 'Enviar', tipo: 'enviarSelecao', estilo: 'sim' }, { rotulo: 'Cancelar', tipo: 'apagarEscolha', valor: 'cancelar' }], { selecao: { opcoes } });
+}
+/** Botão Enviar da seleção: chega com as matérias marcadas. */
+export function enviarSelecao(msgId, nomes) {
+  const m = estado.mensagens.find((x) => x.id === msgId);
+  if (!m || m.usado || estado.respondendo || !nomes.length) return;
+  m.usado = true; m.marcadas = nomes;
+  adicionar('user', `Apagar: ${nomes.join(', ')}`);
+  comDigitando(() => pedirApagarMaterias(nomes));
+}
 async function confirmarApagarTudo(texto) {
-  const materia = estado.pendente.materia;
+  const lista = estado.pendente.materias || (estado.pendente.materia ? [estado.pendente.materia] : null);
   const msg = estado.pendente.msg;
   marcarUsado(msg, true); estado.pendente = null;
   const digitou = String(texto).trim().replace(/^["'“”‘’«»]+|["'“”‘’«».!]+$/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -525,9 +558,9 @@ async function confirmarApagarTudo(texto) {
     return /confirm/i.test(digitou) ? true : false; // outro pedido: segue normalmente
   }
   const AP = await import('../apagar-dados.js');
-  if (materia) {
-    const rm = AP.apagarMateriaToda(materia);
-    adicionar('bot', rm.ok ? `Pronto, apaguei tudo de ${materia}. As outras matérias continuam.` : `Não consegui apagar: ${rm.erro}. Tente de novo.`);
+  if (lista) {
+    const falhou = lista.map((n) => [n, AP.apagarMateriaToda(n)]).filter(([, r]) => !r.ok);
+    adicionar('bot', falhou.length ? `Não consegui apagar ${falhou.map(([n]) => n).join(', ')}. Tente de novo.` : `Pronto, apaguei tudo de ${lista.join(', ')}.`);
     salvarHistorico();
     return;
   }
@@ -541,6 +574,7 @@ async function confirmarApagarTudo(texto) {
 async function aplicarComando(cmd) {
   if (cmd.tipo === 'apagarTudo') { pedirApagarTudo(); return true; }
   if (cmd.tipo === 'apagarMateria') { await pedirApagarMateria(cmd.materia); return true; }
+  if (cmd.tipo === 'escolherApagar') { await escolherApagar(); return true; }
   const p = prepararComando(cmd);
   if (!p) return false;
   if (p.timer) { await comandoTimer(p.timer); return true; }
@@ -717,6 +751,11 @@ export function clicarBotao(msgId, indice) {
       const ctx = estado.pendente ? estado.pendente.ctx : {};
       estado.pendente = null;
       responder(b.valor, ctx || {});
+    } else if (b.tipo === 'apagarEscolha') {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      if (b.valor === 'selecionar') await mostrarSelecaoApagar();
+      else if (b.valor === 'todas') { const AP = await import('../apagar-dados.js'); await pedirApagarMaterias(AP.materiasParaApagar()); }
+      else { adicionar('bot', 'Ok, não apaguei nada.'); salvarHistorico(); }
     } else if (b.tipo === 'sugestao') {
       if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
       await processar(b.valor);
@@ -729,5 +768,5 @@ export const TOPICOS = [
   { id: 'registrar', nome: 'Registrar estudo', icone: 'registrar', itens: null },
   { id: 'progresso', nome: 'Meu progresso', icone: 'estatisticas', itens: ['Estudei bem essa semana?', 'Quanto estudei hoje?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Quanto falta para a meta de hoje?'] },
   { id: 'metas', nome: 'Metas e foco', icone: 'alvo', itens: ['O que devo estudar agora?', 'Meta de inglês 45 min', 'Mudar meta diária para 3h', 'Iniciar foco', 'Pausar timer'] },
-  { id: 'site', nome: 'Conta e dados', icone: 'ajuda', itens: ['Tenho uma dúvida', 'Como apago um estudo?', 'Como salvo meus dados na conta?', 'Exportar planilha', 'Apagar tudo de {materia}', 'Apagar todos os dados', 'O que você sabe fazer?'] },
+  { id: 'site', nome: 'Conta e dados', icone: 'ajuda', itens: ['Tenho uma dúvida', 'Como apago um estudo?', 'Como salvo meus dados na conta?', 'Exportar planilha', 'Apagar tudo de {materia}', 'Apagar matérias', 'Apagar todos os dados', 'O que você sabe fazer?'] },
 ];
