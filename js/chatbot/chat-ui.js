@@ -10,29 +10,67 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
   if (compacto) raiz.classList.add('chat-compacto');
   raiz.innerHTML = `
     <div class="chat-msgs" role="log" aria-live="polite" aria-label="Conversa com a Lumi"></div>
-    <div class="chat-sugestoes" aria-label="Sugestões de perguntas"></div>
+    <div class="chat-topicos" id="chat-topicos" hidden>
+      <div class="chat-topicos-cab"><strong>Sugestões</strong><button type="button" class="chat-topicos-fechar" aria-label="Fechar sugestões">${icone('x')}</button></div>
+      <div class="chat-topicos-abas" role="tablist" aria-label="Tópicos"></div>
+      <div class="chat-topicos-lista" role="tabpanel"></div>
+    </div>
     <form class="chat-form" autocomplete="off">
+      <button type="button" class="btn chat-btn-sug" aria-expanded="false" aria-controls="chat-topicos" title="Sugestões por tópico">${icone('dicas')}<span>Sugestões</span></button>
       <div class="chat-campo">
-        <textarea class="chat-input" rows="1" maxlength="600" placeholder="Pergunte sobre seus estudos…" aria-label="Escreva sua mensagem"></textarea>
+        <textarea class="chat-input" rows="1" maxlength="600" placeholder="Pergunte à Lumi…" aria-label="Escreva sua mensagem"></textarea>
         <span class="chat-contador" aria-live="off">0/${M.LIMITES.MAX_CARACTERES}</span>
       </div>
       <button class="btn btn-primario chat-enviar" type="submit" aria-label="Enviar mensagem">${icone('enviar')}</button>
     </form>
     <p class="chat-aviso-medico">${M.AVISO_MEDICO}</p>`;
   const msgs = raiz.querySelector('.chat-msgs');
-  const sug = raiz.querySelector('.chat-sugestoes');
   const form = raiz.querySelector('.chat-form');
   const input = raiz.querySelector('.chat-input');
   const cont = raiz.querySelector('.chat-contador');
   const btn = raiz.querySelector('.chat-enviar');
   let renderizadas = new Set();
 
-  M.SUGESTOES.forEach((s) => {
+  /* Painel de sugestões por tópico: tocar numa pergunta coloca ela no campo (não envia). */
+  const painel = raiz.querySelector('.chat-topicos');
+  const btSug = raiz.querySelector('.chat-btn-sug');
+  const abas = painel.querySelector('.chat-topicos-abas');
+  const lista = painel.querySelector('.chat-topicos-lista');
+  let topicoAtual = M.TOPICOS[0].id;
+  function mostrarTopico(id) {
+    topicoAtual = id;
+    abas.querySelectorAll('button').forEach((b) => { const on = b.dataset.t === id; b.classList.toggle('ativo', on); b.setAttribute('aria-selected', on); });
+    const t = M.TOPICOS.find((x) => x.id === id);
+    const itens = t.itens ? t.itens.map((texto) => ({ texto })) : modelos();
+    lista.innerHTML = '';
+    itens.forEach((it) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chat-topico-item'; b.textContent = it.texto;
+      b.addEventListener('click', () => {
+        abrirPainel(false);
+        if (it.partes) preencherModelo(it);
+        else { input.value = it.texto; atualizarContador(); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      });
+      lista.appendChild(b);
+    });
+    if (!t.itens) { const d = document.createElement('p'); d.className = 'chat-topicos-dica'; d.textContent = 'A frase vai para o campo com a matéria marcada. Troque o que quiser e envie.'; lista.appendChild(d); }
+  }
+  M.TOPICOS.forEach((t) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip chip-sug'; b.textContent = s;
-    b.addEventListener('click', () => { input.value = s; atualizarContador(); enviar(); });
-    sug.appendChild(b);
+    b.type = 'button'; b.className = 'chip chat-topico-aba'; b.dataset.t = t.id; b.setAttribute('role', 'tab');
+    b.innerHTML = `${icone(t.icone)}<span></span>`; b.querySelector('span').textContent = t.nome;
+    b.addEventListener('click', () => mostrarTopico(t.id));
+    abas.appendChild(b);
   });
+  function abrirPainel(abrir = painel.hidden) {
+    painel.hidden = !abrir;
+    btSug.setAttribute('aria-expanded', abrir);
+    btSug.classList.toggle('ativo', abrir);
+    if (abrir) { mostrarTopico(topicoAtual); abas.querySelector('.ativo')?.focus(); }
+  }
+  btSug.addEventListener('click', () => abrirPainel());
+  painel.querySelector('.chat-topicos-fechar').addEventListener('click', () => { abrirPainel(false); btSug.focus(); });
+  painel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { abrirPainel(false); btSug.focus(); } });
 
   function bolha(m, nova) {
     const el = document.createElement('div');
@@ -99,7 +137,6 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
       msgs.appendChild(d);
     }
     btn.disabled = est.respondendo;
-    sug.hidden = est.mensagens.length > 2;
     msgs.scrollTop = msgs.scrollHeight;
   }
 
