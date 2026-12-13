@@ -138,7 +138,7 @@ export const AJUDA = [
     passos: [
       'Dúvidas sobre o site: escreva do seu jeito ("a letra está pequena", "como passo meus dados pro celular novo?"). A Lumi reconhece as palavras-chave e pergunta "Sua dúvida é esta?". Toque em "Sim, é isso" ou em "Não, é outra dúvida" para escolher numa lista de assuntos. Escrever "tenho uma dúvida" também mostra a lista.',
       'Perguntas: "estudei bem essa semana?", "quanto estudei de inglês no mês?", "qual matéria eu mais estudei?", "como está minha sequência?", "estou sendo consistente?", "o que devo estudar agora?", "qual foi meu melhor dia?", "em que horário eu mais estudo?".',
-      'Registrar: "estudei 1h30 de inglês hoje", "fiz 45 min de matemática ontem sobre frações".',
+      'Registrar: "estudei duas horas de inglês", "das 14h às 16h de inglês ontem", "1h de matemática e 30 min de física". Ela mostra o que entendeu e só salva depois do seu "sim".',
       'Metas: "mudar minha meta para 2h", "meta de tecnologia 45 min". Matérias: "adicionar matéria física".',
       'Timer: "iniciar foco de inglês", "pausar timer".',
       'Conta e tela: "quero criar uma conta", "baixar planilha", "apagar a última sessão", "modo claro", "me chame de Ana".',

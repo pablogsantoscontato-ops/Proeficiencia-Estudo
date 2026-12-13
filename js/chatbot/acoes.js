@@ -5,6 +5,7 @@
    ========================================================== */
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
+import { interpretarEstudo, corrigir, montarSessoes, rotuloHorario } from './frases.js';
 import { metas, salvarMetas, registros, excluirRegistro, salvarRegistro, prefs, salvarPrefs, materias, salvarMaterias, acharMateria, nomeMateria, corLivre, MAX_SESSAO_MIN } from '../armazenamento.js';
 
 export const PAGINAS_CHAT = [
@@ -65,37 +66,104 @@ export function acharMateriaNoTexto(n) {
   return (nomes.find((x) => pad.includes(' ' + x.k + ' ')) || {}).nome || null;
 }
 
-/** Recupera do texto original a grafia com acentos ("fisica" → "física"). */
-function comAcentos(alvo, original) {
-  const orig = String(original).split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
-  const ps = alvo.split(' ');
-  for (let i = 0; i + ps.length <= orig.length; i++) {
-    if (ps.every((w, j) => sem(orig[i + j]) === w)) return orig.slice(i, i + ps.length).join(' ').toLowerCase();
-  }
-  return alvo;
+const titulo = (t) => t.replace(/(^|\s)(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
+
+/** Matérias que a Lumi conhece: as cadastradas e as que já aparecem nos registros. */
+export function nomesMaterias() {
+  const vistos = new Set(); const nomes = [];
+  const add = (nome) => { const k = sem(nome || ''); if (k && !vistos.has(k)) { vistos.add(k); nomes.push(nome); } };
+  materias().forEach((m) => add(m.nome));
+  registros().forEach((r) => add(r.materia));
+  return nomes;
+}
+export const opcoesFrase = () => ({ materias: nomesMaterias(), agora: D.agora() });
+
+/** Correção do que a Lumi entendeu ("foram 3h", "era matemática"). */
+export function corrigirRegistro(est, texto) {
+  const r = corrigir(est, texto, opcoesFrase());
+  return r ? { tipo: 'registrar', est: r } : null;
 }
 
-const titulo = (t) => t.replace(/(^|\s)(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
+const quandoTxt = (iso) => {
+  const hoje = D.hojeISO();
+  const curta = D.fmtDataCurta(iso);
+  if (iso === hoje) return `hoje (${curta})`;
+  if (iso === D.somarDias(hoje, -1)) return `ontem (${curta})`;
+  if (D.diferencaDias(iso, hoje) < 7) return `${D.DIAS_SEMANA[D.diaSemana(iso)]} (${curta})`;
+  return D.fmtData(iso);
+};
+const EX_REGISTRO = 'Ex.: "estudei 2h de inglês" ou "das 14h às 16h de inglês ontem".';
+
+/** Monta o "É isso?" de um registro (ou a pergunta do que faltou). */
+function prepararRegistro(est) {
+  if (est.erro) return { texto: `${est.erro} ${EX_REGISTRO}` };
+  const comErro = est.itens.find((i) => i.erro);
+  if (comErro) return { texto: `${comErro.erro} ${EX_REGISTRO}` };
+  if (est.faltaMateria) {
+    const it = est.itens.find((i) => !i.materia && !i.nova);
+    const tempo = it.minutos ? h(it.minutos) : it.opcoes ? rotuloHorario(it.opcoes[0]) : '';
+    const opcoes = it.varias && it.varias.length ? it.varias : materias().slice(0, 4).map((m) => m.nome);
+    return {
+      texto: it.varias ? `Foi ${it.varias.join(' ou ')}? Diga uma matéria por vez, ou separe: "1h de inglês e 1h de matemática".` : `Entendi ${tempo || 'o estudo'}. De qual matéria?`,
+      botoes: opcoes.map((nome) => ({ rotulo: nome, tipo: 'completar', valor: nome })),
+      completar: est,
+    };
+  }
+  if (est.faltaTempo) {
+    const it = est.itens.find((i) => !i.minutos && !i.opcoes);
+    const mat = it.materia || it.nova;
+    return {
+      texto: `Quanto tempo de ${mat}? Pode ser "2h" ou "das 14h às 16h".`,
+      botoes: ['30 min', '1h', '1h30', '2h'].map((x) => ({ rotulo: x, tipo: 'completar', valor: x })),
+      completar: est,
+    };
+  }
+  const sessoes = montarSessoes(est, 0);
+  const hoje = D.hojeISO();
+  if (sessoes.some((x) => !D.dataValida(x.data))) return { texto: `Não entendi a data. ${EX_REGISTRO}` };
+  if (sessoes.some((x) => x.data > hoje)) return { texto: 'Essa data ainda não chegou. Registre só o que já estudou.' };
+  if (sessoes.some((x) => x.minutos < 1 || x.minutos > MAX_SESSAO_MIN)) return { texto: 'Uma sessão precisa ter entre 1 minuto e 16 horas.' };
+  const porDia = new Map();
+  sessoes.forEach((x) => porDia.set(x.data, (porDia.get(x.data) || 0) + x.minutos));
+  for (const [d, min] of porDia) {
+    const ja = C.minutosDoDia(d);
+    if (ja + min > 1440) return { texto: `${D.fmtData(d)} já tem ${h(ja)} registrados. Com mais ${h(min)} passaria de 24 horas.` };
+  }
+  const linhas = ['Entendi assim:'];
+  est.itens.forEach((it) => {
+    const nome = it.materia || montarSessoes({ ...est, itens: [it] })[0].materia;
+    const tempo = it.opcoes ? `${h(it.minutosDentro || it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}` : h(it.minutos);
+    const extra = it.nova ? ' (matéria nova, vou criar)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
+    const diaItem = est.itens.length > 1 && it.dia && it.dia.data !== est.dia.data ? `, ${quandoTxt(it.dia.data)}` : '';
+    linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
+  });
+  const dias = [...porDia.keys()].sort();
+  if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}`);
+  else if (est.itens.length === 1) linhas.push(`• Quando: ${dias.map(quandoTxt).join(' e ')}. Vira ${sessoes.length} sessões, uma por dia.`);
+  if (est.obs) linhas.push(`• Anotação: "${est.obs}"`);
+  linhas.push('É isso?');
+  const extras = [];
+  const alt = est.itens.length === 1 && est.itens[0].opcoes && est.itens[0].opcoes[1];
+  if (alt) {
+    const sAlt = montarSessoes(est, 1);
+    const dAlt = sAlt[0].data !== sessoes[0].data ? ` ${quandoTxt(sAlt[0].data).replace(/ \(.*\)$/, '')}` : '';
+    extras.push({ rotulo: `Não, foi ${rotuloHorario(alt).replace(/ \(.*\)$/, '')}${dAlt}`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...est.itens[0], opcoes: [alt] }] } } } });
+  }
+  return {
+    texto: linhas.join('\n'),
+    confirmar: { acao: 'registrar', dados: { sessoes }, est },
+    rotuloSim: 'Sim, salvar', rotuloNao: 'Não, corrigir', extras,
+  };
+}
 
 /** Detecta um comando. Retorna null se a mensagem for uma pergunta comum. */
 export function detectarComando(n, original) {
   const pergunta = /\?\s*$/.test(original.trim());
 
-  // Registrar estudo: "estudei 2h de inglês ontem", "fiz 45 min de matemática", "registrar 1h30 de tecnologia"
-  if (!pergunta && /\b(estudei|estudamos|fiz|pratiquei|revisei|li|treinei|registrar|registra|registre|anotar|anota|anote|lancar|adicionar|adiciona|salvar|salva)\b/.test(n)) {
-    const min = lerDuracao(n);
-    if (min !== null) {
-      let materia = acharMateriaNoTexto(n);
-      let nova = false;
-      if (!materia) {
-        const m = /\b(?:de|em|sobre)\s+([a-z][a-z0-9 ]{1,38}?)(?=\s+(?:hoje|ontem|anteontem|no dia|dia|as|agora|e|sobre|com|pela|pelo)\b|\s*$)/.exec(n.replace(/\d{1,2}(\.\d+)?\s*(h|hr|hrs|hora|horas|min|minutos?)\b/g, ' ').replace(/\s+/g, ' ').trim());
-        if (m && !/^(estudo|estudar|hoje|ontem|tempo|foco)$/.test(m[1].trim())) { materia = titulo(comAcentos(m[1].trim(), original)); nova = true; }
-      }
-      const obsM = /(?:sobre|:)\s+(.{3,})$/.exec(original.trim());
-      return { tipo: 'registrar', minutos: min, materia, nova, data: lerDia(n), obs: obsM && materia ? obsM[1].slice(0, 300) : '' };
-    }
-    if (/\b(registrar|anotar|lancar)\b.*\b(estudo|sessao)\b/.test(n)) return { tipo: 'pedirDados' };
-  }
+  // Registrar estudo em frase livre: "estudei 2h de inglês", "das 14h às 16h de inglês ontem"
+  const est = interpretarEstudo(original, opcoesFrase());
+  if (est) return { tipo: 'registrar', est };
+  if (!pergunta && /\b(registrar|anotar|lancar)\b.*\b(estudo|sessao)\b/.test(n)) return { tipo: 'pedirDados' };
 
   // Meta de uma matéria: "meta de inglês 40 min", "mudar a meta de tecnologia para 1h"
   const querPorDia = /\b(quero|pretendo|vou|preciso|devo|tenho que)\b.*\bestudar\b.*\b(por dia|todo dia|todos os dias|diariamente)\b/.test(n);
@@ -161,21 +229,10 @@ export function prepararComando(cmd) {
   switch (cmd.tipo) {
     case 'erro': return { texto: cmd.texto };
     case 'pedirDados': return {
-      texto: 'Claro! Me diga em uma frase, por exemplo: "estudei 1h30 de inglês hoje" ou "fiz 45 min de matemática ontem sobre frações". Ou use o formulário completo.',
+      texto: 'Claro! Me diga em uma frase, por exemplo: "estudei 2h de inglês", "das 14h às 16h de inglês ontem" ou "1h de matemática e 30 min de física". Ou use o formulário completo.',
       botoes: [{ rotulo: 'Abrir formulário', tipo: 'ir', valor: 'registrar?novo=1' }],
     };
-    case 'registrar': {
-      if (!cmd.materia) return { texto: `Entendi ${h(cmd.minutos)} de estudo, mas de qual matéria? Tente: "estudei ${D.fmtDur(cmd.minutos)} de inglês".`, botoes: materias().slice(0, 4).map((m) => ({ rotulo: `${h(cmd.minutos)} de ${m.nome}`, tipo: 'sugestao', valor: `estudei ${cmd.minutos} min de ${m.nome}${cmd.data !== D.hojeISO() ? ' em ' + D.fmtData(cmd.data) : ''}` })) };
-      if (!cmd.data || !D.dataValida(cmd.data)) return { texto: 'Não entendi a data. Use "hoje", "ontem" ou o formato dd/mm (ex.: 05/12).' };
-      if (cmd.data > D.hojeISO()) return { texto: 'Essa data ainda não chegou. Registre estudos de hoje ou de dias anteriores.' };
-      if (cmd.minutos < 1 || cmd.minutos > MAX_SESSAO_MIN) return { texto: 'Uma sessão precisa ter entre 1 minuto e 16 horas.' };
-      const dia = C.minutosDoDia(cmd.data);
-      if (dia + cmd.minutos > 1440) return { texto: `Esse dia já tem ${h(dia)} registrados; com mais ${h(cmd.minutos)} passaria de 24 horas.` };
-      const quando = cmd.data === D.hojeISO() ? 'hoje' : cmd.data === D.somarDias(D.hojeISO(), -1) ? 'ontem' : 'em ' + D.fmtData(cmd.data);
-      const meta = C.metaDia(), total = dia + cmd.minutos;
-      const txt = `Vou registrar ${h(cmd.minutos)} de ${cmd.materia}${cmd.nova ? ' (matéria nova)' : ''} ${quando}${cmd.obs ? ` — "${cmd.obs}"` : ''}. Com isso, o dia fica com ${h(total)} (${total >= meta ? 'meta batida!' : `faltam ${h(meta - total)} para a meta`}). Posso salvar?`;
-      return { texto: txt, confirmar: { acao: 'registrar', dados: { data: cmd.data, materia: cmd.materia, minutos: cmd.minutos, inicio: null, foco: null, obs: cmd.obs } }, rotuloSim: 'Salvar', rotuloNao: 'Cancelar' };
-    }
+    case 'registrar': return prepararRegistro(cmd.est);
     case 'meta': {
       const atual = metas().diariaMin;
       if (atual === cmd.minutos) return { texto: `Sua meta diária já é de ${h(atual)}.` };
@@ -234,13 +291,33 @@ export async function executarAcao(acao, dados) {
   switch (acao) {
     case 'registrar': {
       const { salvarSessao } = await import('../registroRapido.js');
-      const r = salvarSessao(dados);
-      if (!r.ok) return { texto: 'Não consegui salvar: ' + r.erros[0] };
-      const meta = C.metaDia(), dia = C.minutosDoDia(r.registro.data);
+      const lista = Array.isArray(dados.sessoes) ? dados.sessoes : [dados];
+      const salvas = [];
+      for (const sx of lista) {
+        const r = salvarSessao({ data: sx.data, materia: sx.materia, minutos: sx.minutos, inicio: sx.inicio || null, foco: sx.foco ?? null, obs: sx.obs || '' });
+        if (!r.ok) {
+          salvas.forEach((x) => excluirRegistro(x.id)); // tudo ou nada
+          return { texto: 'Não salvei: ' + r.erros[0] };
+        }
+        salvas.push(r.registro);
+      }
+      const meta = C.metaDia();
+      const resumo = salvas.length === 1
+        ? `${h(salvas[0].minutos)} de ${salvas[0].materia} em ${D.fmtData(salvas[0].data)}${salvas[0].inicio ? ', às ' + salvas[0].inicio : ''}`
+        : salvas.map((x) => `${h(x.minutos)} de ${x.materia} (${D.fmtDataCurta(x.data)})`).join(', ');
+      const ultimo = salvas[salvas.length - 1].data;
+      const dia = C.minutosDoDia(ultimo);
+      const metaTxt = ultimo === D.hojeISO() ? (dia >= meta ? ' Meta de hoje batida!' : ` Faltam ${h(meta - dia)} para a meta de hoje.`) : '';
       return {
-        texto: `Salvo! ${h(r.registro.minutos)} de ${r.registro.materia} em ${D.fmtData(r.registro.data)}. O dia está com ${h(dia)} ${dia >= meta ? '— meta batida!' : `(faltam ${h(meta - dia)} para a meta).`}`,
-        botoes: [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'apagar', dados: { id: r.registro.id, silencioso: true } } }, { rotulo: 'Ver no Painel', tipo: 'ir', valor: 'dashboard' }],
+        texto: `Salvo! ${resumo}.${metaTxt}`,
+        botoes: [{ rotulo: 'Desfazer', tipo: 'exec', valor: { acao: 'apagarVarias', dados: { ids: salvas.map((x) => x.id) } } }, { rotulo: 'Ver no Painel', tipo: 'ir', valor: 'dashboard' }],
       };
+    }
+    case 'apagarVarias': {
+      const ids = (dados.ids || []).filter((id) => registros().some((x) => x.id === id));
+      if (!ids.length) return { texto: 'Essas sessões já não existem.' };
+      ids.forEach((id) => excluirRegistro(id));
+      return { texto: ids.length === 1 ? 'Desfeito. A sessão foi removida.' : `Desfeito. Removi ${ids.length} sessões.` };
     }
     case 'apagar': {
       const reg = registros().find((x) => x.id === dados.id);
