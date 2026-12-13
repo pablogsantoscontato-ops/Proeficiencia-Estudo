@@ -705,4 +705,10 @@ export function clicarBotao(msgId, indice) {
   });
 }
 
-export const SUGESTOES = ['Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 2h de inglês hoje', 'O que devo estudar agora?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Iniciar foco', 'O que você sabe fazer?'];
+/** Sugestões organizadas por tópico (o tópico "registrar" usa as frases-modelo editáveis). */
+export const TOPICOS = [
+  { id: 'registrar', nome: 'Registrar estudo', icone: 'registrar', itens: null },
+  { id: 'progresso', nome: 'Meu progresso', icone: 'estatisticas', itens: ['Estudei bem essa semana?', 'Quanto estudei hoje?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Quanto falta para a meta de hoje?'] },
+  { id: 'metas', nome: 'Metas e foco', icone: 'alvo', itens: ['O que devo estudar agora?', 'Meta de inglês 45 min', 'Mudar meta diária para 3h', 'Iniciar foco', 'Pausar timer'] },
+  { id: 'site', nome: 'Site e conta', icone: 'ajuda', itens: ['Tenho uma dúvida', 'Como apago um estudo?', 'Como salvo meus dados na conta?', 'Exportar planilha', 'O que você sabe fazer?'] },
+];
