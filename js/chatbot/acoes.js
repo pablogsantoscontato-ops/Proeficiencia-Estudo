@@ -173,6 +173,12 @@ function prepararRegistro(est) {
     sessoes.forEach((x) => linhas.push(`   ${quandoTxt(x.data)}: ${x.inicio ? `das ${x.inicio} às ${fimDe(x)}` : h(x.minutos)}`));
   }
   if (avisoAj && dias.length > 1) linhas.push(`• ${avisoAj}`);
+  const itCurso = est.itens.find((i) => i.emCurso && i.opcoes);
+  if (itCurso) {
+    const agora = D.deMinutosAbs(itCurso.emCurso.fimAbs);
+    const fim = D.deMinutosAbs(itCurso.opcoes[0].fimAbs);
+    linhas.push(`• Atenção: agora são ${agora.hora}. O trecho de ${agora.hora} às ${fim.hora}${fim.data !== agora.data ? ' de ' + D.fmtDataCurta(fim.data) : ''} ainda não chegou.`);
+  }
   if (est.obs) linhas.push(`• Anotação: "${est.obs}"`);
   linhas.push('É isso?');
   const extras = [];
@@ -181,8 +187,23 @@ function prepararRegistro(est) {
     // "17 às 20 por 2h": foram 2h ou o intervalo inteiro?
     extras.push({ rotulo: `Não, foram ${h(it0.opcoes[0].dur)} (${rotuloHorario(it0.opcoes[0]).replace(/ \(.*\)$/, '')})`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...it0, minutosDentro: null, opcoes: [it0.opcoes[0]] }] } } } });
   }
+  if (it0 && it0.emCurso) {
+    const op = it0.opcoes[0];
+    const fimAg = it0.emCurso.fimAbs;
+    const semCurso = { ...it0, emCurso: null, minutosDentro: null };
+    if (fimAg - op.inicioAbs >= 1) {
+      const ateAgora = { ...op, fimAbs: fimAg, dur: fimAg - op.inicioAbs };
+      extras.push({ rotulo: `Não, parei agora (até ${D.deMinutosAbs(fimAg).hora})`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...semCurso, opcoes: [ateAgora] }] } } } });
+    }
+    const ant = it0.opcoes[1];
+    if (ant) {
+      const a = D.deMinutosAbs(ant.inicioAbs).data, b = D.deMinutosAbs(ant.fimAbs - 1).data;
+      const rot = a !== b ? `Não, foi a noite de ${D.fmtDataCurta(a)} para ${D.fmtDataCurta(b)}` : `Não, foi ${quandoTxt(a).replace(/ \(.*\)$/, '')}`;
+      extras.push({ rotulo: rot, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...semCurso, opcoes: [ant] }] } } } });
+    }
+  }
   if (it0 && it0.nova) extras.push({ rotulo: 'Não, era outra matéria', tipo: 'campo', valor: { campo: 'materia', est } });
-  const alt = it0 && !it0.minutosDentro && it0.opcoes && it0.opcoes[1];
+  const alt = it0 && !it0.emCurso && !it0.minutosDentro && it0.opcoes && it0.opcoes[1];
   if (alt) {
     const sAlt = montarSessoes(est, 1);
     const dAlt = sAlt[0].data !== sessoes[0].data ? ` ${quandoTxt(sAlt[0].data).replace(/ \(.*\)$/, '')}` : '';

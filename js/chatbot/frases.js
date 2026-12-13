@@ -437,18 +437,38 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
     if (!ops.length) return { ...item, erro: inter.a.h * 60 + inter.a.m === inter.b.h * 60 + inter.b.m ? 'O começo e o fim estão no mesmo horário.' : 'Uma sessão pode ter no máximo 16 horas.' };
     const futuras = ops.filter((o) => o.fimAbs > agoraAbs + 5);
     ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
+    const porNota = (a) => a.sort((x, y) => pontuar(x, dia, hojeSerial) - pontuar(y, dia, hojeSerial) || x.ini - y.ini);
+    // começou e ainda não terminou ("ontem das 23 às 04" dito à 01:30): é o que a pessoa disse, mas avisamos
+    let emCurso = porNota(futuras.filter((o) => o.inicioAbs < agoraAbs))[0];
     // "hoje das 17 às 23" dito à meia-noite e pouco: para quem ainda não dormiu, "hoje" é ontem
     if (!ops.length && futuras.length && dia.explicita && dia.data >= D.somarDias(ag.data, -1) && D.lerHora(ag.hora) < 6 * 60) {
       const diaOntem = { data: D.somarDias(dia.data, -1), explicita: true, ajustado: true, dito: dia.data };
-      ops = opcoesIntervalo(opcoesHora(inter.a, dicaG), opcoesHora(inter.b, dicaG), diaOntem, agoraAbs).filter((o) => o.fimAbs <= agoraAbs + 5);
-      if (ops.length) item.dia = diaOntem;
+      const opsOntem = opcoesIntervalo(opcoesHora(inter.a, dicaG), opcoesHora(inter.b, dicaG), diaOntem, agoraAbs);
+      const passadas = porNota(opsOntem.filter((o) => o.fimAbs <= agoraAbs + 5));
+      if (emCurso) {
+        // a outra leitura (noite anterior) vira um botão
+        item.opcoes = [emCurso, ...passadas.slice(0, 1)];
+      } else if (passadas.length) {
+        ops = passadas;
+        item.dia = diaOntem;
+      } else {
+        emCurso = porNota(opsOntem.filter((o) => o.inicioAbs < agoraAbs))[0];
+        if (emCurso) item.opcoes = [emCurso];
+      }
+    } else if (!ops.length && emCurso) item.opcoes = [emCurso];
+    if (item.opcoes) {
+      item.emCurso = { fimAbs: agoraAbs };
+      const dur = lerDuracao(resto);
+      if (dur) { tirar(dur.ini, dur.fim); if (dur.min > 0 && dur.min < emCurso.dur) item.minutosDentro = dur.min; }
     }
-    if (!ops.length) return { ...item, erro: futuras.length ? 'Esse horário ainda não chegou. Registre só o que já estudou.' : 'Não entendi o horário.' };
-    ops.sort((x, y) => pontuar(x, dia, hojeSerial) - pontuar(y, dia, hojeSerial) || x.ini - y.ini);
-    const melhor = ops[0];
-    item.opcoes = ops.filter((o) => o === melhor || (pontuar(o, dia, hojeSerial) - pontuar(melhor, dia, hojeSerial) < 3 && o.dur <= 12 * 60)).slice(0, 2);
-    const dur = lerDuracao(resto);
-    if (dur) { tirar(dur.ini, dur.fim); if (dur.min > 0 && dur.min < melhor.dur) item.minutosDentro = dur.min; }
+    if (!ops.length && !item.opcoes) return { ...item, erro: futuras.length ? 'Esse horário ainda não chegou. Registre só o que já estudou.' : 'Não entendi o horário.' };
+    if (!item.opcoes) {
+      porNota(ops);
+      const melhor = ops[0];
+      item.opcoes = ops.filter((o) => o === melhor || (pontuar(o, dia, hojeSerial) - pontuar(melhor, dia, hojeSerial) < 3 && o.dur <= 12 * 60)).slice(0, 2);
+      const dur = lerDuracao(resto);
+      if (dur) { tirar(dur.ini, dur.fim); if (dur.min > 0 && dur.min < melhor.dur) item.minutosDentro = dur.min; }
+    }
   } else {
     const dur = lerDuracao(resto);
     if (dur) {

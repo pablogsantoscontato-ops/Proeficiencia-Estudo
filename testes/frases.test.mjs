@@ -174,12 +174,19 @@ test('matéria nova sem verbo, data vaga e correção de data', () => {
   assert.ok(corrigir(r, '32/13/2026', o).erro);
 });
 
-test('madrugada: "ontem das 23 às 04" dito à 01:30 é a noite anterior', () => {
+test('madrugada: "ontem das 23 às 04" dito à 01:30 é de 12 para 13, ainda em curso', () => {
   const o = { materias: ['Inglês', 'Matemática'], agora: { data: '2026-12-13', hora: '01:30' } };
   const r = interpretarEstudo('estudei ontem das 23 as 04 historia', o);
-  assert.deepEqual(montarSessoes(r).map((x) => [x.data, x.inicio, x.minutos, x.materia]), [['2026-12-11', '23:00', 60, 'História'], ['2026-12-12', '00:00', 240, 'História']]);
-  assert.equal(r.dia.dito, '2026-12-12');
-  // às 05:00, "ontem das 23 às 04" já terminou: é de 12 para 13
+  const linha = (s) => s.map((x) => [x.data, x.inicio, x.minutos, x.materia]);
+  assert.deepEqual(linha(montarSessoes(r)), [['2026-12-12', '23:00', 60, 'História'], ['2026-12-13', '00:00', 240, 'História']]);
+  assert.ok(r.itens[0].emCurso, 'avisa que parte ainda não chegou');
+  // a outra leitura (noite de 11 para 12) fica como opção
+  assert.deepEqual(montarSessoes(r, 1).map((x) => x.data), ['2026-12-11', '2026-12-12']);
+  // às 05:00 já terminou: sem aviso
   const r2 = interpretarEstudo('estudei ontem das 23 as 04 historia', { ...o, agora: { data: '2026-12-13', hora: '05:00' } });
   assert.deepEqual(montarSessoes(r2).map((x) => x.data), ['2026-12-12', '2026-12-13']);
+  assert.ok(!r2.itens[0].emCurso);
+  // "hoje das 17 às 23" à 00:30 continua sendo ontem
+  const r3 = interpretarEstudo('estudei hoje das 17 as 23 matematica', { ...o, agora: { data: '2026-12-13', hora: '00:30' } });
+  assert.deepEqual(linha(montarSessoes(r3)), [['2026-12-12', '17:00', 360, 'Matemática']]);
 });
