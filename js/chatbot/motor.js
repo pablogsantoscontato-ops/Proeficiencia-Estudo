@@ -7,7 +7,7 @@
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, materias, lerBruto, gravarBruto, removerBruto, prefs } from '../armazenamento.js';
-import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase } from './acoes.js';
+import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase, perguntaCampo } from './acoes.js';
 import { interpretarEstudo } from './frases.js';
 import { acharDuvidas, duvida, duvidasDaCategoria, CATEGORIAS_DUVIDA, pareceDuvida } from './duvidas.js';
 
@@ -442,7 +442,8 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
     if (ehSim) { const r = await executarAcao(p.acao, p.dados); adicionar('bot', r.texto, r.botoes); }
     else if (p.est) {
       // Registro: em vez de largar tudo, espera a correção
-      const m = adicionar('bot', 'Ok, não salvei. O que mudo? Diga só a correção: "foram 3h", "era matemática", "ontem" ou "das 15h às 17h".', [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+      const m = adicionar('bot', 'Ok, não salvei. O que está errado? Toque abaixo ou escreva a correção: "foram 3h", "era matemática", "10/12/2026", "das 15h às 17h".',
+        [{ rotulo: 'A data', tipo: 'campo', valor: { campo: 'data', est: p.est } }, { rotulo: 'A matéria', tipo: 'campo', valor: { campo: 'materia', est: p.est } }, { rotulo: 'O horário ou tempo', tipo: 'campo', valor: { campo: 'tempo', est: p.est } }, { rotulo: 'Cancelar', tipo: 'nao' }]);
       estado.pendente = { tipo: 'completar', est: p.est, msg: m.id };
       salvarHistorico();
     } else adicionar('bot', 'Tudo bem, não mudei nada.');
@@ -524,6 +525,14 @@ async function processar(texto) {
     const completa = nova && !nova.erro && !nova.faltaTempo && !nova.faltaMateria;
     if (!completa) {
       const cmd = corrigirRegistro(pend.est, texto);
+      if (cmd && cmd.est && cmd.est.erro) {
+        // erro na correção (ex.: data que não existe): avisa e continua esperando a correção
+        const m = adicionar('bot', `${cmd.est.erro} Tente de novo.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+        marcarUsado(pend.msg);
+        estado.pendente = { tipo: 'completar', est: pend.est, msg: m.id };
+        salvarHistorico();
+        return;
+      }
       if (cmd) { marcarUsado(pend.msg); estado.pendente = null; await aplicarComando(cmd); return; }
     }
   }
@@ -591,7 +600,13 @@ export function clicarBotao(msgId, indice) {
   comDigitando(async () => {
     if (b.tipo === 'sim') await tratarRespostaConfirmacao('sim', true);
     else if (b.tipo === 'nao') await tratarRespostaConfirmacao('nao', true);
-    else if (b.tipo === 'completar') {
+    else if (b.tipo === 'campo' && b.valor) {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      const q = perguntaCampo(b.valor.campo, b.valor.est);
+      const mm = adicionar('bot', q.texto, q.botoes);
+      estado.pendente = { tipo: 'completar', est: b.valor.est, msg: mm.id };
+      salvarHistorico();
+    } else if (b.tipo === 'completar') {
       const v = b.valor || '';
       if (v && typeof v === 'object' && v.est) {
         if (estado.pendente && estado.pendente.msg !== m.id) marcarUsado(estado.pendente.msg);
