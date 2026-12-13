@@ -125,7 +125,7 @@ function prepararRegistro(est) {
     const opcoes = it.varias && it.varias.length ? it.varias : materias().slice(0, 4).map((m) => m.nome);
     return {
       texto: it.varias ? `Foi ${it.varias.join(' ou ')}? Diga uma matéria por vez, ou separe: "1h de inglês e 1h de matemática".` : `Entendi ${tempo || 'o estudo'}. De qual matéria?`,
-      botoes: opcoes.map((nome) => ({ rotulo: nome, tipo: 'completar', valor: { texto: nome, est } })),
+      botoes: [...opcoes.map((nome) => ({ rotulo: nome, tipo: 'completar', valor: { texto: nome, est } })), BOTAO_NOVA(est)],
       completar: est,
     };
   }
@@ -133,7 +133,7 @@ function prepararRegistro(est) {
     const it = est.itens.find((i) => !i.minutos && !i.opcoes);
     const mat = it.materia || it.nova;
     return {
-      texto: `Beleza, ${mat}${it.dia && it.dia.explicita ? '' : est.dia.explicita ? ' ' + quandoTxt(est.dia.data).replace(/ \(.*\)$/, '') : ''}. Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h" ou "desde as 15h".`,
+      texto: `Beleza, ${mat}${it.nova ? ' (matéria nova, vou adicionar)' : ''}${it.dia && it.dia.explicita ? '' : est.dia.explicita ? ' ' + quandoTxt(est.dia.data).replace(/ \(.*\)$/, '') : ''}. Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h" ou "desde as 15h".`,
       botoes: ['30 min', '1h', '1h30', '2h'].map((x) => ({ rotulo: x, tipo: 'completar', valor: { texto: x, est } })),
       completar: est,
     };
@@ -156,7 +156,7 @@ function prepararRegistro(est) {
     const tempo = it.opcoes
       ? (it.minutosDentro ? `${h(it.minutosDentro)}, começando às ${rotuloHorario(it.opcoes[0]).slice(4, 9)} (você disse ${rotuloHorario(it.opcoes[0])})` : `${h(it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}`)
       : h(it.minutos);
-    const extra = it.nova ? ' (matéria nova, vou criar)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
+    const extra = it.nova ? ` (matéria nova: vou adicionar ${nome} às suas matérias)` : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
     const diaItem = est.itens.length > 1 && it.dia && it.dia.data !== est.dia.data ? `, ${quandoTxt(it.dia.data)}` : '';
     linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
   });
@@ -216,6 +216,8 @@ function prepararRegistro(est) {
   };
 }
 
+const BOTAO_NOVA = (est) => ({ rotulo: 'Nenhuma delas (adicionar)', tipo: 'campo', valor: { campo: 'materiaNova', est } });
+
 /** Pergunta só um campo (data, matéria ou tempo) para corrigir o que foi entendido. */
 export function perguntaCampo(campo, est, antes = '') {
   const comp = (rotulo, texto) => ({ rotulo, tipo: 'completar', valor: { texto: texto || rotulo, est } });
@@ -232,7 +234,10 @@ export function perguntaCampo(campo, est, antes = '') {
   if (campo === 'materia') {
     const atual = est.itens[0] && (est.itens[0].materia || est.itens[0].nova);
     const nomes = nomesMaterias().filter((n) => sem(n) !== sem(atual || '')).slice(0, 5);
-    return { texto: `${pre}Qual matéria? Toque abaixo ou digite o nome.`, botoes: nomes.map((n) => comp(n)), completar: est };
+    return { texto: `${pre}Qual matéria? Toque abaixo ou digite o nome.`, botoes: [...nomes.map((n) => comp(n)), BOTAO_NOVA(est)], completar: est };
+  }
+  if (campo === 'materiaNova') {
+    return { texto: `${pre}Qual o nome da matéria nova? Digite abaixo, ex.: "Medicina". Eu crio e mostro antes de salvar.`, botoes: [{ rotulo: 'Cancelar', tipo: 'nao' }], completar: est };
   }
   return {
     texto: `${pre}Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h".`,
@@ -268,6 +273,9 @@ export function detectarComando(n, original) {
   // Nova matéria
   const mNova = /(?:adicionar|adiciona|criar|cria|cadastrar|cadastra|nova)\s+(?:a\s+)?(?:materia|disciplina)\s+(?:de\s+|chamada\s+)?([\p{L}0-9 ]{2,40})$/u.exec(n) || /(?:adicionar|adiciona|criar|cria|cadastrar)\s+([\p{L}0-9 ]{2,40}?)\s+(?:como|nas?)\s+materias?/u.exec(n);
   if (mNova && !pergunta) return { tipo: 'novaMateria', nome: titulo(mNova[1].trim()) };
+
+  // Apagar todos os dados: "excluir todos os dados", "apagar tudo", "resetar meus dados"
+  if (!pergunta && (/\b(apagar|apaga|apague|excluir|exclui|exclua|deletar|deleta|delete|limpar|limpa|zerar|zera|resetar|reseta|resete|resetar)\s+(?:(?:todos|todas|todo|toda|os|as|o|a|meus|minhas|meu|minha)\s+)*(dados|tudo|estudos|registros|sessoes|informacoes)\b/.test(n) || /^(reset|resetar|zerar tudo|comecar do zero)$/.test(n))) return { tipo: 'apagarTudo' };
 
   // Apagar último registro
   if (/(apagar|apaga|apague|excluir|exclui|exclua|deletar|deleta|remover|remove|remova|desfazer)\s*(?:o |a |meu |minha )?(ultimo registro|ultima sessao|ultimo estudo|ultimo|ultima)/.test(n)) return { tipo: 'apagarUltimo' };

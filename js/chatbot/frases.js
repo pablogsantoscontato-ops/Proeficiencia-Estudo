@@ -228,6 +228,13 @@ function materiaDita(resto) {
   if (m) { const x = pegar(m[1]); if (x) return x; }
   m = /^\s*\|?\s*([a-z][a-z ]{1,30}?)\s*(?:\||$)/.exec(resto); // "inglês: 2h" → "ingles |"
   if (m) { const x = pegar(m[1]); if (x && !/\b(estudei|fiz|registr|anot|salv|lanc|adicion)/.test(x)) return x; }
+  // "estudei ontem medicina 18 as 20" → "estudei | medicina |": a matéria fica num pedaço entre os cortes
+  for (const pedaco of resto.split('|')) {
+    const sem = pedaco.trim().replace(/^(?:eu\s+)?(?:estudei|estudando|estudamos|revisei|pratiquei|treinei|li|fiz)\b\s*/, '');
+    if (!/^[a-z][a-z ]{1,30}$/.test(sem)) continue;
+    const x = pegar(sem);
+    if (x && !/\b(estudei|fiz|registr|anot|salv|lanc|adicion)/.test(x)) return x;
+  }
   return null;
 }
 
