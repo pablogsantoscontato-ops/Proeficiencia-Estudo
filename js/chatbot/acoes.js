@@ -93,16 +93,35 @@ const quandoTxt = (iso) => {
   return D.fmtData(iso);
 };
 /** Frases que a Lumi entende (aparecem em "O que ela sabe fazer?", na tela vazia e quando ela não entende). */
-export const REPERTORIO = [
-  'estudei duas horas de inglês',
-  'estudei das 17 às 20 hoje matemática',
-  'geografia 17 às 23 hoje',
-  'matemática, 17 às 20, por duas horas',
-  'estudei ontem das 23 às 04 história',
-  '1h de matemática e 30 min de física',
-  'estudei 45 min de português em 10/12/2026',
-  'estudei matemática hoje',
+/* Frases-modelo. [x] = parte que a pessoa troca; [@x] = matéria (vira uma das matérias dela). */
+const MODELOS_BASE = [
+  'Fiz [@Matemática] em [2h] [hoje]',
+  'Estudei [@Matemática] das [17:00] às [20:00] [hoje]',
+  'Estudei [1h30] de [@Física] [ontem]',
+  'Estudei [@História] [ontem] das [23:00] às [04:00]',
+  'Estudei [1h] de [@Inglês] e [30min] de [@Física]',
+  'Estudei [45min] de [@Português] em [DATA]',
 ];
+/** Modelos prontos: {texto, partes}. As partes são os trechos que a pessoa troca, na ordem. */
+export function modelos() {
+  let nomes = [];
+  try { nomes = nomesMaterias(); } catch { /* sem armazenamento (testes) */ }
+  const data = D.fmtData(D.somarDias(D.hojeISO(), -3));
+  return MODELOS_BASE.map((tpl, k) => {
+    let n = 0;
+    const partes = [];
+    const texto = tpl.replace(/\[(@?)([^\]]+)\]/g, (_, mat, x) => {
+      let v = x === 'DATA' ? data : x;
+      if (mat && nomes.length) v = nomes[(k + n++) % nomes.length];
+      partes.push(v);
+      return v;
+    });
+    return { texto, partes };
+  });
+}
+/** Só as frases, para listar como exemplo. */
+export const repertorio = () => modelos().map((m) => m.texto);
+export const botaoModelo = (m) => ({ rotulo: m.texto, tipo: 'modelo', valor: m });
 const EX_REGISTRO = 'Tente assim: "estudei das 17 às 20 hoje matemática" ou "geografia 2h ontem".';
 const agoraTxt = () => D.agora().hora;
 /** Erro com o que falta e um exemplo que funciona. */
@@ -368,8 +387,8 @@ export function prepararComando(cmd) {
     }
     case 'ir': return { texto: cmd.texto, navegar: cmd.pagina, ancora: cmd.ancora };
     case 'capacidades': return {
-      texto: 'Eu registro seus estudos do jeito que você falar, em qualquer ordem. Sempre mostro o que entendi e pergunto "É isso?" antes de salvar.\nExemplos que funcionam:\n' + REPERTORIO.map((f) => `• "${f}"`).join('\n') + '\nTambém respondo "estudei bem essa semana?", mudo metas ("meta de inglês 45 min") e inicio o timer ("iniciar foco de inglês").',
-      botoes: REPERTORIO.slice(0, 4).map((f) => ({ rotulo: f, tipo: 'sugestao', valor: f })),
+      texto: 'Eu registro seus estudos do jeito que você falar, em qualquer ordem. Sempre mostro o que entendi e pergunto "É isso?" antes de salvar.\nExemplos (pode escrever do seu jeito, até sem acento):\n' + repertorio().map((f) => `• "${f}"`).join('\n') + '\nTambém respondo "estudei bem essa semana?", mudo metas ("meta de inglês 45 min") e inicio o timer ("iniciar foco de inglês").',
+      botoes: modelos().slice(0, 4).map(botaoModelo),
     };
     default: return null;
   }

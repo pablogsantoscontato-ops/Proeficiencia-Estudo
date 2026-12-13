@@ -7,7 +7,7 @@
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, materias, lerBruto, gravarBruto, removerBruto, prefs } from '../armazenamento.js';
-import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase, perguntaCampo, REPERTORIO } from './acoes.js';
+import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase, perguntaCampo, repertorio, modelos, botaoModelo } from './acoes.js';
 import { interpretarEstudo } from './frases.js';
 import { acharDuvidas, duvida, duvidasDaCategoria, CATEGORIAS_DUVIDA, pareceDuvida } from './duvidas.js';
 
@@ -414,8 +414,8 @@ function exemplos() {
 }
 function naoEntendi() {
   estado.pendente = null;
-  adicionar('bot', 'Hmm, não entendi essa. 🦉 Para registrar, diga matéria e horário (ou tempo), em qualquer ordem. Exemplos que funcionam:\n' + REPERTORIO.slice(0, 5).map((f) => `• "${f}"`).join('\n') + '\nSe é uma dúvida sobre o site, toque em "Escolher minha dúvida".',
-    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...sug(REPERTORIO[1], REPERTORIO[2], 'O que você sabe fazer?')]);
+  adicionar('bot', 'Hmm, não entendi essa. 🦉 Para registrar, diga matéria e horário (ou tempo), em qualquer ordem. Exemplos:\n' + repertorio().slice(0, 4).map((f) => `• "${f}"`).join('\n') + '\nToque num exemplo para editar e enviar. Se é uma dúvida sobre o site, toque em "Escolher minha dúvida".',
+    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...modelos().slice(0, 2).map(botaoModelo), ...sug('O que você sabe fazer?')]);
 }
 function marcarUsado(msgId, forcar = false) {
   const m = estado.mensagens.find((x) => x.id === msgId);
