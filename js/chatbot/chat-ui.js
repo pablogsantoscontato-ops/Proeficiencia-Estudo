@@ -3,7 +3,7 @@
 import { icone, mascote } from '../icones.js';
 import { confirmar, aviso } from '../ui.js';
 import * as M from './motor.js';
-import { REPERTORIO } from './acoes.js';
+import { modelos } from './acoes.js';
 
 export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
   raiz.classList.add('chat');
@@ -52,7 +52,8 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
         bt.className = 'btn ' + (estilo === 'sim' ? 'btn-sim' : estilo === 'nao' ? 'btn-nao' : 'btn-opcao') + (b.rotulo.length > 22 || ['duvida', 'categoria'].includes(b.tipo) ? ' btn-largo' : '');
         bt.textContent = b.rotulo;
         bt.disabled = !!m.usado;
-        bt.addEventListener('click', () => { bx.querySelectorAll('button').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });
+        if (b.tipo === 'modelo') { bt.className = 'btn btn-opcao btn-largo btn-modelo'; bt.disabled = false; bt.title = 'Toque para editar e enviar'; bt.addEventListener('click', () => preencherModelo(b.valor)); }
+        else bt.addEventListener('click', () => { bx.querySelectorAll('button').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });
         bx.appendChild(bt);
       });
       corpo.appendChild(bx);
@@ -80,12 +81,13 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     if (!est.mensagens.length) {
       const boas = document.createElement('div');
       boas.className = 'chat-boas';
-      boas.innerHTML = `${mascote(56)}<h3>Oi! Eu sou a Lumi, sua corujinha dos estudos.</h3><p>Me conte o que estudou, em qualquer ordem, que eu registro. Antes de salvar eu pergunto "É isso?".</p><div class="chat-exemplos"></div>`;
+      boas.innerHTML = `${mascote(56)}<h3>Oi! Eu sou a Lumi, sua corujinha dos estudos.</h3><p>Me conte o que estudou, em qualquer ordem, que eu registro. Antes de salvar eu pergunto "É isso?".</p><div class="chat-exemplos"></div><p class="chat-dica">Toque numa frase: ela vai para o campo com a matéria marcada. Troque o que quiser e envie.</p>`;
       const ex = boas.querySelector('.chat-exemplos');
-      REPERTORIO.slice(0, 6).forEach((f) => {
+      modelos().forEach((mod) => {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'chip chip-sug'; b.textContent = f;
-        b.addEventListener('click', () => { input.value = f; atualizarContador(); input.focus(); });
+        b.type = 'button'; b.className = 'chip chip-sug'; b.textContent = mod.texto;
+        b.title = 'Toque para editar e enviar';
+        b.addEventListener('click', () => preencherModelo(mod));
         ex.appendChild(b);
       });
       msgs.querySelector('.chat-boas') || msgs.appendChild(boas);
@@ -109,7 +111,27 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     input.style.height = Math.min(input.scrollHeight, 120) + 'px';
   }
 
+  /* Frase-modelo no campo: marca a 1ª parte (matéria, tempo, dia...). Tab pula para a próxima. */
+  let modeloAtivo = null;
+  function marcarParte(desde) {
+    const m = modeloAtivo;
+    while (m && m.i < m.partes.length) {
+      const parte = m.partes[m.i++];
+      const at = input.value.indexOf(parte, desde);
+      if (at >= 0) { input.setSelectionRange(at, at + parte.length); return true; }
+    }
+    modeloAtivo = null;
+    return false;
+  }
+  function preencherModelo(mod) {
+    input.value = mod.texto; atualizarContador();
+    input.focus();
+    modeloAtivo = { partes: mod.partes, i: 0 };
+    marcarParte(0);
+  }
+
   function enviar() {
+    modeloAtivo = null;
     const r = M.enviar(input.value);
     if (!r.ok) { if (!r.silencioso) aviso(r.motivo, 'info'); return; }
     input.value = ''; atualizarContador();
@@ -117,7 +139,10 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
 
   form.addEventListener('submit', (e) => { e.preventDefault(); enviar(); });
   input.addEventListener('input', atualizarContador);
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); return; }
+    if (e.key === 'Tab' && !e.shiftKey && modeloAtivo && marcarParte(input.selectionEnd)) e.preventDefault();
+  });
 
   const des = M.assinar(render);
   render('inicial');
