@@ -119,19 +119,6 @@ function prepararRegistro(est) {
     };
   }
   if (est.faltaData) return perguntaCampo('data', est, `Não entendi qual dia foi "${est.dia.duvida}".`);
-  // Matéria que não está cadastrada: não cria sozinha, pergunta
-  const novaIdx = est.itens.findIndex((i) => i.nova && !i.novaOk);
-  if (novaIdx >= 0) {
-    const nomeNovo = montarSessoes({ ...est, itens: [est.itens[novaIdx]] })[0].materia;
-    const criar = { ...est, itens: est.itens.map((i) => (i.nova ? { ...i, novaOk: true } : i)) };
-    const existentes = est.itens.length === 1 ? nomesMaterias().slice(0, 4) : [];
-    return {
-      texto: `Não achei "${nomeNovo}" nas suas matérias. Quer criar essa matéria, ou foi uma destas?`,
-      botoes: [{ rotulo: `Criar ${nomeNovo}`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: criar } } },
-        ...existentes.map((n) => ({ rotulo: n, tipo: 'completar', valor: { texto: n, est } }))],
-      completar: est,
-    };
-  }
   const sessoes = montarSessoes(est, 0);
   const hoje = D.hojeISO();
   if (sessoes.some((x) => !D.dataValida(x.data))) return { texto: `Não entendi a data. ${EX_REGISTRO}` };
@@ -149,7 +136,7 @@ function prepararRegistro(est) {
     const tempo = it.opcoes
       ? (it.minutosDentro ? `${h(it.minutosDentro)}, começando às ${rotuloHorario(it.opcoes[0]).slice(4, 9)} (você disse ${rotuloHorario(it.opcoes[0])})` : `${h(it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}`)
       : h(it.minutos);
-    const extra = it.nova ? ' (matéria nova)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
+    const extra = it.nova ? ' (matéria nova, vou criar)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
     const diaItem = est.itens.length > 1 && it.dia && it.dia.data !== est.dia.data ? `, ${quandoTxt(it.dia.data)}` : '';
     linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
   });
@@ -169,6 +156,7 @@ function prepararRegistro(est) {
     // "17 às 20 por 2h": foram 2h ou o intervalo inteiro?
     extras.push({ rotulo: `Não, foram ${h(it0.opcoes[0].dur)} (${rotuloHorario(it0.opcoes[0]).replace(/ \(.*\)$/, '')})`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...it0, minutosDentro: null, opcoes: [it0.opcoes[0]] }] } } } });
   }
+  if (it0 && it0.nova) extras.push({ rotulo: 'Não, era outra matéria', tipo: 'campo', valor: { campo: 'materia', est } });
   const alt = it0 && !it0.minutosDentro && it0.opcoes && it0.opcoes[1];
   if (alt) {
     const sAlt = montarSessoes(est, 1);
