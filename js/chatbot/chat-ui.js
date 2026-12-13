@@ -3,6 +3,7 @@
 import { icone, mascote } from '../icones.js';
 import { confirmar, aviso } from '../ui.js';
 import * as M from './motor.js';
+import { REPERTORIO } from './acoes.js';
 
 export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
   raiz.classList.add('chat');
@@ -47,7 +48,8 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
       m.botoes.forEach((b, i) => {
         const bt = document.createElement('button');
         bt.type = 'button';
-        bt.className = 'btn ' + (b.tipo === 'sim' ? 'btn-sim' : b.tipo === 'nao' ? 'btn-nao' : 'btn-opcao') + (b.rotulo.length > 22 || ['duvida', 'categoria'].includes(b.tipo) ? ' btn-largo' : '');
+        const estilo = b.estilo || b.tipo;
+        bt.className = 'btn ' + (estilo === 'sim' ? 'btn-sim' : estilo === 'nao' ? 'btn-nao' : 'btn-opcao') + (b.rotulo.length > 22 || ['duvida', 'categoria'].includes(b.tipo) ? ' btn-largo' : '');
         bt.textContent = b.rotulo;
         bt.disabled = !!m.usado;
         bt.addEventListener('click', () => { bx.querySelectorAll('button').forEach((x) => (x.disabled = true)); M.clicarBotao(m.id, i); });
@@ -78,7 +80,14 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     if (!est.mensagens.length) {
       const boas = document.createElement('div');
       boas.className = 'chat-boas';
-      boas.innerHTML = `${mascote(56)}<h3>Oi! Eu sou a Lumi, sua corujinha dos estudos.</h3><p>Pergunte <b>"estudei bem essa semana?"</b> ou me conte <b>"estudei das 14h às 16h de inglês"</b> que eu registro. Funciono aqui mesmo, sem IA externa.</p>`;
+      boas.innerHTML = `${mascote(56)}<h3>Oi! Eu sou a Lumi, sua corujinha dos estudos.</h3><p>Me conte o que estudou, em qualquer ordem, que eu registro. Antes de salvar eu pergunto "É isso?".</p><div class="chat-exemplos"></div>`;
+      const ex = boas.querySelector('.chat-exemplos');
+      REPERTORIO.slice(0, 6).forEach((f) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip chip-sug'; b.textContent = f;
+        b.addEventListener('click', () => { input.value = f; atualizarContador(); input.focus(); });
+        ex.appendChild(b);
+      });
       msgs.querySelector('.chat-boas') || msgs.appendChild(boas);
     } else msgs.querySelector('.chat-boas')?.remove();
     if (est.respondendo) {

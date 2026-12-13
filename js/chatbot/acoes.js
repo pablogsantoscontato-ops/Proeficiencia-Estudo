@@ -79,8 +79,8 @@ export function nomesMaterias() {
 export const opcoesFrase = () => ({ materias: nomesMaterias(), agora: D.agora() });
 
 /** Correção do que a Lumi entendeu ("foram 3h", "era matemática"). */
-export function corrigirRegistro(est, texto) {
-  const r = corrigir(est, texto, opcoesFrase());
+export function corrigirRegistro(est, texto, pediu = false) {
+  const r = corrigir(est, texto, { ...opcoesFrase(), pediu });
   return r ? { tipo: 'registrar', est: r } : null;
 }
 
@@ -92,13 +92,33 @@ const quandoTxt = (iso) => {
   if (D.diferencaDias(iso, hoje) < 7) return `${D.DIAS_SEMANA[D.diaSemana(iso)]} (${curta})`;
   return D.fmtData(iso);
 };
-const EX_REGISTRO = 'Ex.: "estudei 2h de inglês" ou "das 14h às 16h de inglês ontem".';
+/** Frases que a Lumi entende (aparecem em "O que ela sabe fazer?", na tela vazia e quando ela não entende). */
+export const REPERTORIO = [
+  'estudei duas horas de inglês',
+  'estudei das 17 às 20 hoje matemática',
+  'geografia 17 às 23 hoje',
+  'matemática, 17 às 20, por duas horas',
+  'estudei ontem das 23 às 04 história',
+  '1h de matemática e 30 min de física',
+  'estudei 45 min de português em 10/12/2026',
+  'estudei matemática hoje',
+];
+const EX_REGISTRO = 'Tente assim: "estudei das 17 às 20 hoje matemática" ou "geografia 2h ontem".';
+const agoraTxt = () => D.agora().hora;
+/** Erro com o que falta e um exemplo que funciona. */
+function explicarErro(erro) {
+  if (/ainda não chegou/.test(erro)) return { texto: `${erro.replace(' Registre só o que já estudou.', '')} Agora são ${agoraTxt()}. Diga um horário que já passou ou outro dia, ex.: "estudei ontem das 17 às 20 de história".` };
+  if (/data|dia \d/i.test(erro)) return { texto: `Não entendi a data. Digite DD/MM/AAAA, ex.: ${D.fmtData(D.somarDias(D.hojeISO(), -1))}, ou escreva "hoje", "ontem" ou "sexta".` };
+  if (/16 horas|1 minuto/.test(erro)) return { texto: `${erro} Ex.: "estudei 2h de inglês" ou "das 14h às 16h".` };
+  if (/mesmo horário/.test(erro)) return { texto: `${erro} Ex.: "das 14h às 16h".` };
+  return { texto: `${erro} ${EX_REGISTRO}` };
+}
 
 /** Monta o "É isso?" de um registro (ou a pergunta do que faltou). */
 function prepararRegistro(est) {
-  if (est.erro) return { texto: `${est.erro} ${EX_REGISTRO}` };
+  if (est.erro) return explicarErro(est.erro);
   const comErro = est.itens.find((i) => i.erro);
-  if (comErro) return { texto: `${comErro.erro} ${EX_REGISTRO}` };
+  if (comErro) return explicarErro(comErro.erro);
   if (est.faltaMateria) {
     const it = est.itens.find((i) => !i.materia && !i.nova);
     const tempo = it.minutos ? h(it.minutos) : it.opcoes ? rotuloHorario(it.opcoes[0]) : '';
@@ -142,12 +162,17 @@ function prepararRegistro(est) {
   });
   const dias = [...porDia.keys()].sort();
   const ajustado = est.dia.ajustado || est.itens.some((i) => i.dia && i.dia.ajustado);
-  if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}${ajustado ? '. Esse horário de hoje ainda não chegou, então considerei ontem.' : ''}`);
+  const diaAj = [est.dia, ...est.itens.map((i) => i.dia)].find((d) => d && d.ajustado);
+  const avisoAj = !ajustado ? '' : diaAj && diaAj.dito && diaAj.dito !== D.hojeISO()
+    ? `Esse horário ainda não terminou, então considerei a noite de ${D.fmtDataCurta(diaAj.data)} para ${D.fmtDataCurta(diaAj.dito)}.`
+    : 'Esse horário de hoje ainda não chegou, então considerei ontem.';
+  if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}${avisoAj ? '. ' + avisoAj : ''}`);
   else if (est.itens.length === 1) {
     const fimDe = (x) => D.paraHora(D.lerHora(x.inicio || '00:00') + x.minutos).replace(/^00:00$/, '24:00');
     linhas.push(`• O dia vai de 00h a 00h, então vira ${sessoes.length} sessões:`);
     sessoes.forEach((x) => linhas.push(`   ${quandoTxt(x.data)}: ${x.inicio ? `das ${x.inicio} às ${fimDe(x)}` : h(x.minutos)}`));
   }
+  if (avisoAj && dias.length > 1) linhas.push(`• ${avisoAj}`);
   if (est.obs) linhas.push(`• Anotação: "${est.obs}"`);
   linhas.push('É isso?');
   const extras = [];
@@ -314,12 +339,8 @@ export function prepararComando(cmd) {
     }
     case 'ir': return { texto: cmd.texto, navegar: cmd.pagina, ancora: cmd.ancora };
     case 'capacidades': return {
-      texto: 'Eu analiso seus estudos e também faço coisas por você:\n• Responder: "estudei bem essa semana?", "quanto estudei de inglês no mês?", "qual matéria mais estudei?", "como está minha sequência?", "o que estudar agora?"\n• Registrar: "estudei 1h30 de inglês hoje"\n• Metas: "mudar minha meta para 2h", "meta de tecnologia 45 min"\n• Timer: "iniciar foco de inglês"\n• Conta e dados: abrir a sua conta, baixar a planilha, apagar a última sessão, mudar o tema.\nSempre peço confirmação antes de mudar seus dados.',
-      botoes: [
-        { rotulo: 'Estudei bem essa semana?', tipo: 'sugestao', valor: 'Estudei bem essa semana?' },
-        { rotulo: 'O que estudar agora?', tipo: 'sugestao', valor: 'O que devo estudar agora?' },
-        { rotulo: 'Iniciar foco', tipo: 'sugestao', valor: 'Iniciar foco' },
-      ],
+      texto: 'Eu registro seus estudos do jeito que você falar, em qualquer ordem. Sempre mostro o que entendi e pergunto "É isso?" antes de salvar.\nExemplos que funcionam:\n' + REPERTORIO.map((f) => `• "${f}"`).join('\n') + '\nTambém respondo "estudei bem essa semana?", mudo metas ("meta de inglês 45 min") e inicio o timer ("iniciar foco de inglês").',
+      botoes: REPERTORIO.slice(0, 4).map((f) => ({ rotulo: f, tipo: 'sugestao', valor: f })),
     };
     default: return null;
   }

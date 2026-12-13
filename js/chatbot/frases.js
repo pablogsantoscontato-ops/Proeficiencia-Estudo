@@ -438,8 +438,8 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
     const futuras = ops.filter((o) => o.fimAbs > agoraAbs + 5);
     ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
     // "hoje das 17 às 23" dito à meia-noite e pouco: para quem ainda não dormiu, "hoje" é ontem
-    if (!ops.length && futuras.length && dia.explicita && dia.data === ag.data && D.lerHora(ag.hora) < 6 * 60) {
-      const diaOntem = { data: D.somarDias(ag.data, -1), explicita: true, ajustado: true };
+    if (!ops.length && futuras.length && dia.explicita && dia.data >= D.somarDias(ag.data, -1) && D.lerHora(ag.hora) < 6 * 60) {
+      const diaOntem = { data: D.somarDias(dia.data, -1), explicita: true, ajustado: true, dito: dia.data };
       ops = opcoesIntervalo(opcoesHora(inter.a, dicaG), opcoesHora(inter.b, dicaG), diaOntem, agoraAbs).filter((o) => o.fimAbs <= agoraAbs + 5);
       if (ops.length) item.dia = diaOntem;
     }
@@ -466,8 +466,8 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
         let ops = [];
         iniOps.forEach((i, k) => ops.push(...opcoesIntervalo([i], [fimOps[k]], dia, agoraAbs)));
         ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
-        if (!ops.length && dia.explicita && dia.data === ag.data && D.lerHora(ag.hora) < 6 * 60) {
-          const diaOntem = { data: D.somarDias(ag.data, -1), explicita: true, ajustado: true };
+        if (!ops.length && dia.explicita && dia.data >= D.somarDias(ag.data, -1) && D.lerHora(ag.hora) < 6 * 60) {
+          const diaOntem = { data: D.somarDias(dia.data, -1), explicita: true, ajustado: true, dito: dia.data };
           iniOps.forEach((i, k) => ops.push(...opcoesIntervalo([i], [fimOps[k]], diaOntem, agoraAbs)));
           ops = ops.filter((o) => o.fimAbs <= agoraAbs + 5);
           if (ops.length) item.dia = diaOntem;
@@ -518,6 +518,9 @@ export function corrigir(anterior, texto, opcoes) {
   const temMateria = !!(n.materia || n.nova || n.varias);
   if (!temTempo && !temMateria && !novo.dia.explicita) return null;
   if (!temTempo && !novo.dia.explicita && n.nova && tn.split(' ').length > 3) return null; // frase longa sem tempo: não é correção
+  // nome desconhecido solto ("blablabla") só vale se a Lumi pediu a matéria ou se veio com "era ..."
+  const comPrefixo = limpo !== semAcento(texto).trim();
+  if (!temTempo && !novo.dia.explicita && n.nova && !n.apelido && !opcoes.pediu && !comPrefixo) return null;
   if (anterior.itens.length > 1 && (temTempo || temMateria)) return null; // vários itens: refaça a frase
   const base = anterior.itens[0];
   const dia = novo.dia.explicita ? novo.dia : anterior.dia;
