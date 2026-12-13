@@ -132,7 +132,9 @@ function prepararRegistro(est) {
   const linhas = ['Entendi assim:'];
   est.itens.forEach((it) => {
     const nome = it.materia || montarSessoes({ ...est, itens: [it] })[0].materia;
-    const tempo = it.opcoes ? `${h(it.minutosDentro || it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}` : h(it.minutos);
+    const tempo = it.opcoes
+      ? (it.minutosDentro ? `${h(it.minutosDentro)}, começando às ${rotuloHorario(it.opcoes[0]).slice(4, 9)} (você disse ${rotuloHorario(it.opcoes[0])})` : `${h(it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}`)
+      : h(it.minutos);
     const extra = it.nova ? ' (matéria nova, vou criar)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
     const diaItem = est.itens.length > 1 && it.dia && it.dia.data !== est.dia.data ? `, ${quandoTxt(it.dia.data)}` : '';
     linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
@@ -140,11 +142,20 @@ function prepararRegistro(est) {
   const dias = [...porDia.keys()].sort();
   const ajustado = est.dia.ajustado || est.itens.some((i) => i.dia && i.dia.ajustado);
   if (dias.length === 1) linhas.push(`• Quando: ${quandoTxt(dias[0])}${ajustado ? '. Esse horário de hoje ainda não chegou, então considerei ontem.' : ''}`);
-  else if (est.itens.length === 1) linhas.push(`• Quando: ${dias.map(quandoTxt).join(' e ')}. Vira ${sessoes.length} sessões, uma por dia.`);
+  else if (est.itens.length === 1) {
+    const fimDe = (x) => D.paraHora(D.lerHora(x.inicio || '00:00') + x.minutos).replace(/^00:00$/, '24:00');
+    linhas.push(`• O dia vai de 00h a 00h, então vira ${sessoes.length} sessões:`);
+    sessoes.forEach((x) => linhas.push(`   ${quandoTxt(x.data)}: ${x.inicio ? `das ${x.inicio} às ${fimDe(x)}` : h(x.minutos)}`));
+  }
   if (est.obs) linhas.push(`• Anotação: "${est.obs}"`);
   linhas.push('É isso?');
   const extras = [];
-  const alt = est.itens.length === 1 && est.itens[0].opcoes && est.itens[0].opcoes[1];
+  const it0 = est.itens.length === 1 ? est.itens[0] : null;
+  if (it0 && it0.opcoes && it0.minutosDentro) {
+    // "17 às 20 por 2h": foram 2h ou o intervalo inteiro?
+    extras.push({ rotulo: `Não, foram ${h(it0.opcoes[0].dur)} (${rotuloHorario(it0.opcoes[0]).replace(/ \(.*\)$/, '')})`, tipo: 'exec', valor: { acao: 'confirmarAlternativa', dados: { est: { ...est, itens: [{ ...it0, minutosDentro: null, opcoes: [it0.opcoes[0]] }] } } } });
+  }
+  const alt = it0 && !it0.minutosDentro && it0.opcoes && it0.opcoes[1];
   if (alt) {
     const sAlt = montarSessoes(est, 1);
     const dAlt = sAlt[0].data !== sessoes[0].data ? ` ${quandoTxt(sAlt[0].data).replace(/ \(.*\)$/, '')}` : '';

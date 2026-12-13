@@ -141,3 +141,20 @@ test('prints da madrugada (00:52): "hoje" vira ontem e apelidos de matéria', ()
   assert.deepEqual(s('estudei port 2h ontem'), [['2026-12-12', null, 120, 'Português']]);
   assert.deepEqual(s('das 14 as 16 estudei matemática ontem'), [['2026-12-12', '14:00', 120, 'Matemática']]);
 });
+
+test('qualquer ordem e palavras grudadas', () => {
+  const o = (hora) => ({ materias: ['Inglês', 'Tecnologia', 'Matemática'], agora: { data: '2026-12-13', hora } });
+  const s = (f, hora = '23:00') => montarSessoes(interpretarEstudo(f, o(hora))).map((x) => [x.data, x.inicio, x.minutos, x.materia]);
+  assert.deepEqual(s('estudei das 17 as20 hoje matematica'), [['2026-12-13', '17:00', 180, 'Matemática']]);
+  assert.deepEqual(s('estudei 17as20 matematica ontem'), [['2026-12-12', '17:00', 180, 'Matemática']]);
+  assert.deepEqual(s('matemática, 17 às 20, por duas horas'), [['2026-12-13', '17:00', 120, 'Matemática']]);
+  assert.deepEqual(s('matematica das 17 as 20 por 2 horas ontem'), [['2026-12-12', '17:00', 120, 'Matemática']]);
+  assert.deepEqual(s('17 as 20 matematica'), [['2026-12-13', '17:00', 180, 'Matemática']]);
+  assert.deepEqual(s('das 17 as 20 ontem estudei matematica'), [['2026-12-12', '17:00', 180, 'Matemática']]);
+  assert.deepEqual(s('por duas horas matematica ontem'), [['2026-12-12', null, 120, 'Matemática']]);
+  assert.deepEqual(s('ontem matematica 2h'), [['2026-12-12', null, 120, 'Matemática']]);
+  assert.deepEqual(s('inglês 30 minutos ontem'), [['2026-12-12', null, 30, 'Inglês']]);
+  // o dia vai de 00h a 00h: passou da meia-noite, divide
+  assert.deepEqual(s('das 22 às 2 matemática ontem', '15:00'), [['2026-12-12', '22:00', 120, 'Matemática'], ['2026-12-13', '00:00', 120, 'Matemática']]);
+  assert.equal(interpretarEstudo('matematica de 2 a 4 exercicios', o('15:00')), null);
+});

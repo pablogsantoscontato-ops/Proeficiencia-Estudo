@@ -27,6 +27,8 @@ export function normalizar(texto) {
     .replace(/\.(?!\d)|(?<!\d)\./g, ' ')
     .replace(/:(?!\d)|(?<!\d):/g, ' ')
     .replace(/\s+/g, ' ').trim();
+  // palavras grudadas: "as20" → "as 20", "17as20" → "17 as 20", "17-20h"
+  t = t.replace(/(\d)(as|ate|a)(\d)/g, '$1 $2 $3').replace(/\b(as|das|ate|da|de|desde|e|a)(\d)/g, '$1 $2');
   t = ' ' + t + ' ';
   t = t.replace(/ meio dia e meia /g, ' 12:30 ').replace(/ meio ?dia /g, ' 12h ').replace(/ meia ?noite e meia /g, ' 0:30 ').replace(/ meia ?noite /g, ' 0h ');
   t = t.replace(new RegExp(` (${DEZENAS}) e (${Object.keys(UNIDADES).join('|')}) `, 'g'), (_, a, b) => ` ${NUMEROS[a] + UNIDADES[b]} `);
@@ -360,7 +362,7 @@ export function interpretarEstudo(texto, { materias = [], agora = D.agora(), par
   const comecaComTempo = /^\s*(\d|das?\s+\d|meia)/.test(t);
   if (!parcial) {
     // sem verbo: só "2h de inglês" ou "inglês: 2h" (matéria cadastrada, frase curta)
-    if (!temVerbo && !comecaComTempo && !(item.materia && temTempo && !item.escrita && t.split(' ').length <= 6)) return null;
+    if (!temVerbo && !comecaComTempo && !(item.materia && temTempo && !item.escrita && t.split(' ').length <= 14)) return null;
     if (!temTempo) {
       // "estudei inglês ontem": pergunta o tempo. "estudei bem essa semana": não é registro.
       if (ANALISE.test(t) || !(item.materia || item.nova) || !/\b(estudei|estudamos|revisei|pratiquei|treinei|registrar|registra|registre|anotar|anota|anote|lancar|adicionar|adiciona|salvar|salva)\b/.test(t)) return null;
