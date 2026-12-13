@@ -18,3 +18,23 @@ export async function apagarTodosOsDados() {
   A.apagarTudo();
   return { ok: true };
 }
+
+/** O que existe de uma matéria: sessões, minutos, provas e se ela está na lista (com meta). */
+export function resumoMateria(nome) {
+  const k = A.chaveMateria(nome);
+  const sessoes = A.registros().filter((r) => A.chaveMateria(r.materia) === k);
+  const provas = A.provas().filter((p) => A.chaveMateria(p.materia) === k);
+  const mat = A.acharMateria(nome);
+  return { nome: mat ? mat.nome : nome, sessoes: sessoes.length, minutos: sessoes.reduce((t, r) => t + (r.minutos || 0), 0), provas: provas.length, naLista: !!mat, meta: mat ? mat.metaMin || 0 : 0 };
+}
+
+/** Apaga tudo de uma matéria com as mesmas funções das telas: sessões (Histórico), provas e a matéria com a meta (Metas). */
+export function apagarMateriaToda(nome) {
+  const k = A.chaveMateria(nome);
+  const ids = A.registros().filter((r) => A.chaveMateria(r.materia) === k).map((r) => r.id);
+  const n = ids.length ? A.excluirVarios(ids) : 0;
+  if (n < 0) return { ok: false, erro: 'não consegui salvar a exclusão' };
+  A.provas().filter((p) => A.chaveMateria(p.materia) === k).forEach((p) => A.excluirProva(p.id));
+  A.salvarMaterias(A.materias().filter((m) => A.chaveMateria(m.nome) !== k));
+  return { ok: true, sessoes: n };
+}

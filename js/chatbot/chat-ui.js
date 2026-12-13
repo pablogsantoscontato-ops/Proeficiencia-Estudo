@@ -3,7 +3,7 @@
 import { icone, mascote } from '../icones.js';
 import { confirmar, aviso } from '../ui.js';
 import * as M from './motor.js';
-import { modelos } from './acoes.js';
+import { modelos, nomesMaterias } from './acoes.js';
 
 export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
   raiz.classList.add('chat');
@@ -41,7 +41,8 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
     topicoAtual = id;
     abas.querySelectorAll('button').forEach((b) => { const on = b.dataset.t === id; b.classList.toggle('ativo', on); b.setAttribute('aria-selected', on); });
     const t = M.TOPICOS.find((x) => x.id === id);
-    const itens = t.itens ? t.itens.map((texto) => ({ texto })) : modelos();
+    const mat1 = nomesMaterias()[0] || 'Inglês';
+    const itens = t.itens ? t.itens.map((texto) => ({ texto: texto.replace('{materia}', mat1) })) : modelos();
     lista.innerHTML = '';
     itens.forEach((it) => {
       const b = document.createElement('button');
@@ -102,6 +103,8 @@ export function criarChat(raiz, { compacto = false, aoLimpar } = {}) {
 
   function render(evento) {
     const est = M.getEstado();
+    // pedido de apagar tudo em aberto: o campo lembra a frase exata
+    input.placeholder = est.pendente && est.pendente.tipo === 'apagarTudo' ? `Digite "${M.FRASE_APAGAR}"` : 'Pergunte à Lumi…';
     const visiveis = est.mensagens.slice(-M.LIMITES.MAX_NA_TELA);
     if (evento === 'limpo' || evento === 'inicial') { msgs.innerHTML = ''; renderizadas = new Set(); }
     // remove as que saíram da janela visível

@@ -496,23 +496,41 @@ export function aplicarLimites(texto) {
 }
 
 /* ---------- Comandos (ações) ---------- */
-const FRASE_APAGAR = 'EU CONFIRMO';
+export const FRASE_APAGAR = 'EU CONFIRMO';
 function pedirApagarTudo() {
   const lista = registros().length, mats = materias().length;
-  const m = adicionar('bot', `Posso apagar todos os seus dados. Vai sumir: ${lista} ${lista === 1 ? 'sessão' : 'sessões'}, ${mats} ${mats === 1 ? 'matéria' : 'matérias'}, metas, provas e preferências. Isso não tem volta.\nSe quer mesmo, digite ${FRASE_APAGAR} abaixo. Para desistir, toque em Cancelar.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+  const m = adicionar('bot', `Posso apagar todos os seus dados. Vai sumir: ${lista} ${lista === 1 ? 'sessão' : 'sessões'}, ${mats} ${mats === 1 ? 'matéria' : 'matérias'}, metas, provas e preferências. Isso não tem volta.\nSe quer mesmo, digite "${FRASE_APAGAR}" abaixo. Para desistir, toque em Cancelar.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
   estado.pendente = { tipo: 'apagarTudo', msg: m.id };
   salvarHistorico();
 }
+async function pedirApagarMateria(materia) {
+  const AP = await import('../apagar-dados.js');
+  const r = AP.resumoMateria(materia);
+  if (!r.sessoes && !r.provas && !r.naLista) { adicionar('bot', `Não achei nada de ${materia} para apagar.`); salvarHistorico(); return; }
+  const partes = [`${r.sessoes} ${r.sessoes === 1 ? 'sessão' : 'sessões'}${r.minutos ? ` (${h(r.minutos)})` : ''}`];
+  if (r.provas) partes.push(`${r.provas} ${r.provas === 1 ? 'prova' : 'provas'}`);
+  if (r.naLista) partes.push(r.meta ? `a matéria e a meta de ${h(r.meta)} por dia` : 'a matéria da sua lista');
+  const m = adicionar('bot', `Posso apagar tudo de ${r.nome}. Vai sumir: ${partes.join(', ')}. As outras matérias continuam. Isso não tem volta.\nSe quer mesmo, digite "${FRASE_APAGAR}" abaixo. Para desistir, toque em Cancelar.`, [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+  estado.pendente = { tipo: 'apagarTudo', materia: r.nome, msg: m.id };
+  salvarHistorico();
+}
 async function confirmarApagarTudo(texto) {
+  const materia = estado.pendente.materia;
   const msg = estado.pendente.msg;
   marcarUsado(msg, true); estado.pendente = null;
-  const digitou = String(texto).trim().replace(/[.!]+$/, '').replace(/\s+/g, ' ').toUpperCase();
+  const digitou = String(texto).trim().replace(/^["'“”‘’«»]+|["'“”‘’«».!]+$/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
   if (digitou !== FRASE_APAGAR) {
-    adicionar('bot', `Não apaguei nada. Para apagar, peça de novo e digite exatamente ${FRASE_APAGAR}.`);
+    adicionar('bot', `Não apaguei nada. Para apagar, peça de novo e digite exatamente "${FRASE_APAGAR}".`);
+    salvarHistorico();
+    return /confirm/i.test(digitou) ? true : false; // outro pedido: segue normalmente
+  }
+  const AP = await import('../apagar-dados.js');
+  if (materia) {
+    const rm = AP.apagarMateriaToda(materia);
+    adicionar('bot', rm.ok ? `Pronto, apaguei tudo de ${materia}. As outras matérias continuam.` : `Não consegui apagar: ${rm.erro}. Tente de novo.`);
     salvarHistorico();
     return;
   }
-  const AP = await import('../apagar-dados.js');
   const r = await AP.apagarTodosOsDados();
   if (!r.ok) { adicionar('bot', `Não consegui apagar: ${r.erro || 'erro na conexão'}. Nada foi apagado neste aparelho. Tente de novo.`); salvarHistorico(); return; }
   limparHistorico();
@@ -522,6 +540,7 @@ async function confirmarApagarTudo(texto) {
 
 async function aplicarComando(cmd) {
   if (cmd.tipo === 'apagarTudo') { pedirApagarTudo(); return true; }
+  if (cmd.tipo === 'apagarMateria') { await pedirApagarMateria(cmd.materia); return true; }
   const p = prepararComando(cmd);
   if (!p) return false;
   if (p.timer) { await comandoTimer(p.timer); return true; }
@@ -572,7 +591,7 @@ async function processar(texto) {
   const id = identificarIntencao(texto);
   const n = id.normalizado;
   if (await tratarRespostaConfirmacao(n, false)) return;
-  if (estado.pendente && estado.pendente.tipo === 'apagarTudo') return confirmarApagarTudo(texto);
+  if (estado.pendente && estado.pendente.tipo === 'apagarTudo' && (await confirmarApagarTudo(texto)) !== false) return;
   // Registro em andamento: a mensagem pode completar ou corrigir ("2h", "era matemática", "ontem")
   const pend = estado.pendente;
   if (pend && pend.est) {
@@ -710,5 +729,5 @@ export const TOPICOS = [
   { id: 'registrar', nome: 'Registrar estudo', icone: 'registrar', itens: null },
   { id: 'progresso', nome: 'Meu progresso', icone: 'estatisticas', itens: ['Estudei bem essa semana?', 'Quanto estudei hoje?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Quanto falta para a meta de hoje?'] },
   { id: 'metas', nome: 'Metas e foco', icone: 'alvo', itens: ['O que devo estudar agora?', 'Meta de inglês 45 min', 'Mudar meta diária para 3h', 'Iniciar foco', 'Pausar timer'] },
-  { id: 'site', nome: 'Site e conta', icone: 'ajuda', itens: ['Tenho uma dúvida', 'Como apago um estudo?', 'Como salvo meus dados na conta?', 'Exportar planilha', 'O que você sabe fazer?'] },
+  { id: 'site', nome: 'Conta e dados', icone: 'ajuda', itens: ['Tenho uma dúvida', 'Como apago um estudo?', 'Como salvo meus dados na conta?', 'Exportar planilha', 'Apagar tudo de {materia}', 'Apagar todos os dados', 'O que você sabe fazer?'] },
 ];
