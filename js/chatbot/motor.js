@@ -7,7 +7,8 @@
 import * as D from '../datas.js';
 import * as C from '../calculos.js';
 import { metas, registros, materias, lerBruto, gravarBruto, removerBruto, prefs } from '../armazenamento.js';
-import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto } from './acoes.js';
+import { detectarComando, prepararComando, executarAcao, acharMateriaNoTexto, corrigirRegistro, opcoesFrase } from './acoes.js';
+import { interpretarEstudo } from './frases.js';
 import { acharDuvidas, duvida, duvidasDaCategoria, CATEGORIAS_DUVIDA, pareceDuvida } from './duvidas.js';
 
 /* ---------- Limites (fáceis de ajustar) ---------- */
@@ -38,7 +39,7 @@ function carregar() {
     if (!bruto) return;
     const o = JSON.parse(bruto);
     if (Array.isArray(o.mensagens)) estado.mensagens = o.mensagens.filter((m) => m && typeof m.texto === 'string' && (m.de === 'user' || m.de === 'bot')).slice(-LIMITES.MAX_HISTORICO);
-    if (o.pendente && typeof o.pendente === 'object' && ['acao', 'escolher'].includes(o.pendente.tipo)) estado.pendente = o.pendente;
+    if (o.pendente && typeof o.pendente === 'object' && ['acao', 'escolher', 'completar'].includes(o.pendente.tipo)) estado.pendente = o.pendente;
   } catch { estado.mensagens = []; }
 }
 carregar();
@@ -322,7 +323,7 @@ const RESPOSTAS = {
     if (/import|restaur|outro celular|outro computador|backup|copia|conta|login|cadastr/.test(n)) return { texto: 'Crie uma conta (grátis e opcional) no botão "Entrar", no alto da tela. Seus estudos ficam salvos nela e aparecem em qualquer celular ou computador em que você entrar com o mesmo e-mail.', botoes: [{ rotulo: 'Entrar ou criar conta', tipo: 'ir', valor: 'conta' }] };
     if (/seguro|privacidade|onde ficam/.test(n)) return { texto: 'Sem conta, seus estudos ficam só neste aparelho. Com conta, ficam salvos nela, e só você tem acesso: cada conta vê apenas os próprios dados.', botoes: [{ rotulo: 'Minha conta', tipo: 'ir', valor: 'conta' }] };
     if (/meta/.test(n)) return { texto: 'Diga "mudar minha meta para 2h" ou "meta de inglês 30 min". Ou abra Metas e matérias para ajustar tudo, inclusive cores das matérias.', botoes: [{ rotulo: 'Abrir Metas', tipo: 'ir', valor: 'metas' }] };
-    return { texto: 'O jeito mais rápido de registrar é me dizer: "estudei 1h de inglês hoje" (ou "ontem", ou "05/12"). Também dá para usar o cartão do Painel, o botão + no celular, ou o timer de foco, que registra sozinho no fim do bloco. Para editar ou excluir, abra Registrar estudo → Histórico.', botoes: [{ rotulo: 'Abrir Registrar', tipo: 'ir', valor: 'registrar' }] };
+    return { texto: 'O jeito mais rápido de registrar é me dizer: "estudei 2h de inglês" ou "das 14h às 16h de inglês ontem" (vale "ontem", "sexta" ou "05/12"). Também dá para usar o cartão do Painel, o botão + no celular, ou o timer de foco, que registra sozinho no fim do bloco. Para editar ou excluir, abra Registrar estudo → Histórico.', botoes: [{ rotulo: 'Abrir Registrar', tipo: 'ir', valor: 'registrar' }] };
   },
 };
 
@@ -428,11 +429,22 @@ export async function tratarRespostaConfirmacao(n, viaBotao) {
   const ehSim = SIM.includes(n) || /^(salvar|salva|pode salvar|confirmo|confirmar|pode|manda|baixar|apagar|apaga|mudar|substituir|salvar meta|mudar meta)$/.test(n);
   const ehNao = NAO.includes(n) || /^(cancelar|cancela|deixa|deixa pra la|agora nao|manter|nenhuma|nenhuma delas|nao e|nao e essa|e outra|outra|outra duvida|e outra duvida|nao e outra|nao e outra coisa|nao e outra duvida)$/.test(n);
   if (!viaBotao && !ehSim && !ehNao) return false;
+  if (p.tipo === 'completar') {
+    if (!ehNao) return false;
+    marcarUsado(p.msg); estado.pendente = null;
+    adicionar('bot', 'Ok, não salvei nada.');
+    return true;
+  }
   marcarUsado(p.msg);
   estado.pendente = null;
   if (p.tipo === 'acao') {
     if (ehSim) { const r = await executarAcao(p.acao, p.dados); adicionar('bot', r.texto, r.botoes); }
-    else adicionar('bot', 'Tudo bem, não mudei nada.');
+    else if (p.est) {
+      // Registro: em vez de largar tudo, espera a correção
+      const m = adicionar('bot', 'Ok, não salvei. O que mudo? Diga só a correção: "foram 3h", "era matemática", "ontem" ou "das 15h às 17h".', [{ rotulo: 'Cancelar', tipo: 'nao' }]);
+      estado.pendente = { tipo: 'completar', est: p.est, msg: m.id };
+      salvarHistorico();
+    } else adicionar('bot', 'Tudo bem, não mudei nada.');
     return true;
   }
   if (ehNao) { mostrarCategorias('Sem problemas! Escreva de outro jeito, ou toque no assunto da sua dúvida:'); return true; }
@@ -464,8 +476,13 @@ async function aplicarComando(cmd) {
   if (!p) return false;
   if (p.timer) { await comandoTimer(p.timer); return true; }
   if (p.confirmar) {
-    const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
+    const m = adicionar('bot', p.texto, [{ rotulo: p.rotuloSim || 'Sim', tipo: 'sim' }, ...(p.extras || []), { rotulo: p.rotuloNao || 'Não', tipo: 'nao' }]);
     estado.pendente = { tipo: 'acao', acao: p.confirmar.acao, dados: p.confirmar.dados, msg: m.id };
+    if (p.confirmar.est) estado.pendente.est = p.confirmar.est;
+    salvarHistorico();
+  } else if (p.completar) {
+    const m = adicionar('bot', p.texto, p.botoes);
+    estado.pendente = { tipo: 'completar', est: p.completar, msg: m.id };
     salvarHistorico();
   } else {
     adicionar('bot', p.texto, p.botoes);
@@ -499,6 +516,16 @@ async function processar(texto) {
   const id = identificarIntencao(texto);
   const n = id.normalizado;
   if (await tratarRespostaConfirmacao(n, false)) return;
+  // Registro em andamento: a mensagem pode completar ou corrigir ("2h", "era matemática", "ontem")
+  const pend = estado.pendente;
+  if (pend && pend.est) {
+    const nova = interpretarEstudo(texto, opcoesFrase());
+    const completa = nova && !nova.erro && !nova.faltaTempo && !nova.faltaMateria;
+    if (!completa) {
+      const cmd = corrigirRegistro(pend.est, texto);
+      if (cmd) { marcarUsado(pend.msg); estado.pendente = null; await aplicarComando(cmd); return; }
+    }
+  }
   if (estado.pendente) marcarUsado(estado.pendente.msg);
   estado.pendente = null;
   // Pedido de ajuda sem dizer qual: mostra os assuntos.
@@ -563,7 +590,11 @@ export function clicarBotao(msgId, indice) {
   comDigitando(async () => {
     if (b.tipo === 'sim') await tratarRespostaConfirmacao('sim', true);
     else if (b.tipo === 'nao') await tratarRespostaConfirmacao('nao', true);
-    else if (b.tipo === 'exec' && b.valor) {
+    else if (b.tipo === 'completar') await processar(String(b.valor || ''));
+    else if (b.tipo === 'exec' && b.valor && b.valor.acao === 'confirmarAlternativa') {
+      if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
+      await aplicarComando({ tipo: 'registrar', est: b.valor.dados.est });
+    } else if (b.tipo === 'exec' && b.valor) {
       if (estado.pendente) { marcarUsado(estado.pendente.msg); estado.pendente = null; }
       const r = await executarAcao(b.valor.acao, b.valor.dados);
       adicionar('bot', r.texto, r.botoes);
@@ -590,4 +621,4 @@ export function clicarBotao(msgId, indice) {
   });
 }
 
-export const SUGESTOES = ['Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que devo estudar agora?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Iniciar foco', 'O que você sabe fazer?'];
+export const SUGESTOES = ['Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 2h de inglês hoje', 'O que devo estudar agora?', 'Quanto estudei este mês?', 'Qual matéria eu mais estudei?', 'Como está minha sequência?', 'Iniciar foco', 'O que você sabe fazer?'];
