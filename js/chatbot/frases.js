@@ -39,8 +39,8 @@ export function normalizar(texto) {
 /* ---------- Pedaços de tempo ---------- */
 const PERIODO = '(?:\\s+(?:da|de|a)\\s+(manha|tarde|noite|madrugada))?';
 const HORA = '(\\d{1,2})(?:(?::|h)(\\d{2}))?(\\s*(?:h|hs|hrs|hr|horas?)\\b)?';
-const ABRE = '(?:desde as|desde a|desde|a partir das|a partir da|entre as|entre|das|da|de)';
-const LIGA = '(?:ate as|ate a|ate o|ate|as|a|ao|e as|e|pras|pra|para as)';
+const ABRE = '(?:desde as|desde a|desde|a partir das|a partir da|comecei as|comecei a|comecei|entre as|entre|das|da|de)';
+const LIGA = '(?:ate as|ate a|ate o|ate|as|a|ao|e as|e|pras|pra|para as|e terminei as|e terminei|terminei as|terminei|e parei as|e parei|parei as|parei)';
 const RE_INTERVALO = new RegExp(`\\b${ABRE}\\s+${HORA}${PERIODO}\\s+${LIGA}\\s+${HORA}${PERIODO}`);
 const RE_INTERVALO_SOLTO = new RegExp(`(?:^|\\s)${HORA}${PERIODO}\\s+(?:ate|as)\\s+${HORA}${PERIODO}`);
 const RE_INICIO = new RegExp(`\\b(?:comecei as|comecei a|comecei|a partir das|a partir da|desde as|desde|as|a)\\s+${HORA}${PERIODO}(?!\\s*(?:min|minutos?)\\b)`);
@@ -77,31 +77,45 @@ function opcoesHora(tok, dica) {
   return tok.h === 12 ? [b, a] : [a, b];
 }
 
+/** Primeira ocorrência que não seja hora do relógio ("às 22h", "desde as 15h" não são duração). */
+const ANTES_DE_HORA = /(?:^|\s)(?:as|a|das|da|desde|ate|comecei|terminei|parei|partir das|partir da|entre)\s*$/;
+function primeiro(re, t) {
+  const g = new RegExp(re.source, 'g');
+  let m;
+  while ((m = g.exec(t))) {
+    const ini = m.index + (m[0].match(/^\s*/)[0].length);
+    if (!ANTES_DE_HORA.test(t.slice(0, ini))) return m;
+    if (g.lastIndex === m.index) g.lastIndex++;
+  }
+  return null;
+}
+
 function lerDuracao(t) {
   if (/(^|\s)meia hora(\s|$)/.test(t) && !/\d\s*(h|hora)/.test(t)) {
     const i = t.search(/meia hora/);
     return { min: 30, ini: i, fim: i + 9 };
   }
-  let m = RE_DUR_HM.exec(t);
+  let m = primeiro(RE_DUR_HM, t);
   if (m) return { min: +m[1] * 60 + +m[2], ini: m.index, fim: m.index + m[0].length };
-  m = RE_DUR_H.exec(t);
+  m = primeiro(RE_DUR_H, t);
   if (m) {
     const extra = m[2] === 'meia' ? 30 : m[2] ? +m[2] : 0;
     return { min: Math.round(parseFloat(m[1]) * 60 + extra), ini: m.index, fim: m.index + m[0].length };
   }
-  m = RE_DUR_M.exec(t);
+  m = primeiro(RE_DUR_M, t);
   if (m) return { min: +m[1], ini: m.index, fim: m.index + m[0].length };
   return null;
 }
 
-function lerIntervalo(t) {
+function lerIntervalo(t, parcial = false) {
   const m = RE_INTERVALO.exec(t) || RE_INTERVALO_SOLTO.exec(t);
   if (!m) return null;
   const a = lerHoraToken(m[1], m[2], m[3], m[4]);
   const b = lerHoraToken(m[5], m[6], m[7], m[8]);
   if (!a || !b) return null;
   // "das 2 às 4" sem nenhum "h", ":" ou período pode ser só número solto ("de 2 a 4 exercícios")
-  if (!a.temH && !b.temH && !a.periodo && !b.periodo && !/\b(das|desde|entre|a partir)\b/.test(m[0])) return null;
+  // (respondendo "que horas?", ou números que só podem ser hora, como "15 a 18", vale)
+  if (!parcial && !a.temH && !b.temH && !a.periodo && !b.periodo && !/\b(das|desde|entre|a partir)\b/.test(m[0]) && a.h < 13 && b.h < 13) return null;
   // período dito só no fim vale para o começo também ("das 2 às 4 da tarde")
   if (b.periodo && !a.periodo && a.ambigua) {
     const fim = comPeriodo(b.h, b.periodo);
@@ -266,7 +280,7 @@ export function dividirPorDia(inicioAbs, fimAbs) {
 }
 
 /* ---------- Entrada principal ---------- */
-const VERBOS = /\b(estudei|estudamos|estudando|estudado|fiz|pratiquei|revisei|li|treinei|fiquei|passei|dediquei|foram|tive|registrar|registra|registre|registrei|anotar|anota|anote|lancar|lanca|lance|adicionar|adiciona|adicione|salvar|salva|salve|coloca|coloque|colocar|bota|bote|botar|marca|marque|marcar)\b/;
+const VERBOS = /\b(comecei|terminei|estudei|estudamos|estudando|estudado|fiz|pratiquei|revisei|li|treinei|fiquei|passei|dediquei|foram|tive|registrar|registra|registre|registrei|anotar|anota|anote|lancar|lanca|lance|adicionar|adiciona|adicione|salvar|salva|salve|coloca|coloque|colocar|bota|bote|botar|marca|marque|marcar)\b/;
 const ANALISE = /\b(bem|mal|suficiente|quanto|quantas|quantos|qual|quais|como|semana|mes|ano|total|media|sequencia|meta|metas)\b/;
 
 /**
@@ -351,7 +365,7 @@ function finalizar({ itens, dia, original, t }) {
   };
 }
 
-function analisarParte(t, { materias, dia, agoraAbs, hojeSerial }) {
+function analisarParte(t, { materias, dia, agoraAbs, hojeSerial, parcial }) {
   let resto = t;
   const tirar = (ini, fim) => { resto = resto.slice(0, ini) + ' | ' + resto.slice(fim); };
   // dia sai primeiro (posições valem para o texto inteiro, então procuramos de novo aqui)
@@ -360,7 +374,15 @@ function analisarParte(t, { materias, dia, agoraAbs, hojeSerial }) {
   const dicaM = /\b(?:de|a|da|pela|na)\s+(manha|tarde|noite|madrugada)\b/.exec(resto);
   const item = { minutos: null, inicio: null, opcoes: null };
 
-  const inter = lerIntervalo(resto);
+  // "até agora" / "desde as 15h" / "comecei às 15h" (sem fim nem duração) = até o horário atual
+  const ag = D.deMinutosAbs(agoraAbs);
+  const ehHoje = !dia.explicita || dia.data === ag.data;
+  if (ehHoje) {
+    resto = resto.replace(/\b(?:ate|as|a) agora( pouco)?\b/g, (x, pouco) => (pouco ? x : `ate ${ag.hora}`));
+    const soInicio = !lerIntervalo(resto, parcial) && !lerDuracao(resto) && lerHoraSolta(RE_INICIO, resto);
+    if (soInicio && (parcial || /\b(desde|comecei|a partir)\b/.test(resto))) resto = resto.slice(0, soInicio.fim) + ` ate ${ag.hora}` + resto.slice(soInicio.fim);
+  }
+  const inter = lerIntervalo(resto, parcial);
   if (inter) {
     tirar(inter.ini, inter.fim);
     const dicaG = dicaM && !inter.a.periodo && !inter.b.periodo ? dicaM[1] : null;
@@ -441,7 +463,16 @@ export function corrigir(anterior, texto, opcoes) {
   const base = anterior.itens[0];
   const dia = novo.dia.explicita ? novo.dia : anterior.dia;
   let item = { ...base };
-  if (temTempo) Object.assign(item, { minutos: n.minutos, opcoes: n.opcoes, minutosDentro: n.minutosDentro, erro: n.erro });
+  if (temTempo) {
+    let nn = n;
+    // só o horário mudou: mantém o dia já entendido ("ontem" continua ontem)
+    if (n.opcoes && !novo.dia.explicita && anterior.dia.explicita) {
+      const r = interpretarEstudo(`${limpo} ${D.fmtData(anterior.dia.data)}`, { ...opcoes, parcial: true });
+      if (r && r.erro) return r;
+      if (r && r.itens.length === 1 && r.itens[0].opcoes) nn = r.itens[0];
+    }
+    Object.assign(item, { minutos: nn.minutos, opcoes: nn.opcoes, minutosDentro: nn.minutosDentro, erro: nn.erro });
+  }
   if (temMateria) Object.assign(item, { materia: n.materia, nova: n.nova, escrita: n.escrita, varias: n.varias || null });
   // mudou só o dia: recalcula os horários no dia novo
   if (novo.dia.explicita && !temTempo && base.opcoes) {

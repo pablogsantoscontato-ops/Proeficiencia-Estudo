@@ -113,7 +113,7 @@ function prepararRegistro(est) {
     const it = est.itens.find((i) => !i.minutos && !i.opcoes);
     const mat = it.materia || it.nova;
     return {
-      texto: `Quanto tempo de ${mat}? Pode ser "2h" ou "das 14h às 16h".`,
+      texto: `Beleza, ${mat}${it.dia && it.dia.explicita ? '' : est.dia.explicita ? ' ' + quandoTxt(est.dia.data).replace(/ \(.*\)$/, '') : ''}. Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h" ou "desde as 15h".`,
       botoes: ['30 min', '1h', '1h30', '2h'].map((x) => ({ rotulo: x, tipo: 'completar', valor: x })),
       completar: est,
     };

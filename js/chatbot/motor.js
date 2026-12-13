@@ -410,12 +410,12 @@ function mostrarCategoria(cat) {
   adicionar('bot', `${c.nome}. Qual é a sua dúvida?`, lista.slice(0, 5).map((d) => ({ rotulo: d.p, tipo: 'duvida', valor: d.id })).concat([{ rotulo: 'Outro assunto', tipo: 'categorias' }]));
 }
 function exemplos() {
-  return sug('Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que devo estudar agora?', 'O que você sabe fazer?');
+  return sug('Tenho uma dúvida', 'Estudei bem essa semana?', 'Estudei 2h de inglês hoje', 'O que devo estudar agora?', 'O que você sabe fazer?');
 }
 function naoEntendi() {
   estado.pendente = null;
   adicionar('bot', 'Hmm, não entendi essa. 🦉 Se é uma dúvida sobre o site, toque em "Escolher minha dúvida" que eu mostro uma lista. Eu também analiso seus estudos ("estudei bem essa semana?") e anoto ("estudei 45 min de matemática ontem").',
-    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...sug('Estudei bem essa semana?', 'Estudei 1h de inglês hoje', 'O que você sabe fazer?')]);
+    [{ rotulo: 'Escolher minha dúvida', tipo: 'categorias' }, ...sug('Estudei bem essa semana?', 'Estudei 2h de inglês hoje', 'O que você sabe fazer?')]);
 }
 function marcarUsado(msgId) {
   const m = estado.mensagens.find((x) => x.id === msgId);

@@ -100,3 +100,28 @@ test('correções depois do "não"', () => {
   const semMat = ler('estudei das 14h às 16h');
   assert.deepEqual(montarSessoes(corrigir(semMat, 'Física', opc)).map((s) => [s.inicio, s.materia]), [['14:00', 'Física']]);
 });
+
+test('frases dos prints do Pablo e variações', () => {
+  const noite = (f) => interpretarEstudo(f, as('23:40', '2026-12-12'));
+  const rot = (r) => r.itens[0].opcoes.map(rotuloHorario);
+  assert.deepEqual(rot(noite('Eu estudei das 17 ate as 20 matematica')), ['das 17:00 às 20:00']);
+  assert.deepEqual(rot(noite('Eu estudei matematica hoje das 15 as 18')), ['das 15:00 às 18:00']);
+  assert.ok(noite('eu estudei matematica hoje').faltaTempo);
+  assert.ok(noite('estudei matemática').faltaTempo);
+  assert.ok(noite('treinei inglês hoje').faltaTempo);
+  assert.deepEqual(rot(noite('matemática hoje das 15 às 18')), ['das 15:00 às 18:00']);
+  assert.deepEqual(rot(noite('fiz matemática de 15 a 18')), ['das 15:00 às 18:00']);
+  assert.deepEqual(rot(noite('estudei matemática das 21h até agora')), ['das 21:00 às 23:40']);
+  assert.deepEqual(rot(noite('estudando matemática desde as 22h')), ['das 22:00 às 23:40']);
+  assert.deepEqual(rot(noite('comecei às 20h e terminei às 22h de inglês')), ['das 20:00 às 22:00']);
+  // respondendo a pergunta "que horas?"
+  const opc = as('23:40', '2026-12-12');
+  const base = noite('eu estudei matematica hoje');
+  for (const [resp, esperado] of [['15 as 18', 'das 15:00 às 18:00'], ['das 15 às 18', 'das 15:00 às 18:00'], ['de 3 da tarde até 6', 'das 15:00 às 18:00'], ['desde as 22h', 'das 22:00 às 23:40'], ['às 21h', 'das 21:00 às 23:40']]) {
+    assert.deepEqual(corrigir(base, resp, opc).itens[0].opcoes.map(rotuloHorario).slice(0, 1), [esperado], resp);
+  }
+  assert.equal(corrigir(base, '3 horas', opc).itens[0].minutos, 180);
+  // corrigir só o horário mantém "ontem"
+  const ontem = corrigir(noite('treinei inglês ontem'), 'foi de 14 a 16', opc);
+  assert.deepEqual(montarSessoes(ontem).map((x) => [x.data, x.inicio, x.minutos]), [['2026-12-11', '14:00', 120]]);
+});
