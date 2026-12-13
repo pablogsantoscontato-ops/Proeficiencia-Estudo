@@ -133,7 +133,7 @@ function prepararRegistro(est) {
     const it = est.itens.find((i) => !i.minutos && !i.opcoes);
     const mat = it.materia || it.nova;
     return {
-      texto: `Beleza, ${mat}${it.dia && it.dia.explicita ? '' : est.dia.explicita ? ' ' + quandoTxt(est.dia.data).replace(/ \(.*\)$/, '') : ''}. Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h" ou "desde as 15h".`,
+      texto: `Beleza, ${mat}${it.nova ? ' (matéria nova, vou adicionar)' : ''}${it.dia && it.dia.explicita ? '' : est.dia.explicita ? ' ' + quandoTxt(est.dia.data).replace(/ \(.*\)$/, '') : ''}. Me fala a hora que você estudou, ou de que hora até que horas. Ex.: "2h", "das 15h às 18h" ou "desde as 15h".`,
       botoes: ['30 min', '1h', '1h30', '2h'].map((x) => ({ rotulo: x, tipo: 'completar', valor: { texto: x, est } })),
       completar: est,
     };
@@ -156,7 +156,7 @@ function prepararRegistro(est) {
     const tempo = it.opcoes
       ? (it.minutosDentro ? `${h(it.minutosDentro)}, começando às ${rotuloHorario(it.opcoes[0]).slice(4, 9)} (você disse ${rotuloHorario(it.opcoes[0])})` : `${h(it.opcoes[0].dur)}, ${rotuloHorario(it.opcoes[0])}`)
       : h(it.minutos);
-    const extra = it.nova ? ' (matéria nova, vou criar)' : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
+    const extra = it.nova ? ` (matéria nova: vou adicionar ${nome} às suas matérias)` : it.escrita ? ` (você escreveu "${it.escrita}")` : '';
     const diaItem = est.itens.length > 1 && it.dia && it.dia.data !== est.dia.data ? `, ${quandoTxt(it.dia.data)}` : '';
     linhas.push(`• ${nome}: ${tempo}${diaItem}${extra}`);
   });
